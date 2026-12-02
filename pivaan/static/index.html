@@ -1,0 +1,228 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pi Vaani v2 — stuck payment console</title>
+<style>
+  :root { color-scheme: light dark; --bg:#f6f7f9; --fg:#1d2330; --card:#fff; --line:#dde1e8; --muted:#6b7385;
+          --ok:#1f8a4c; --warn:#b26a00; --bad:#b3261e; --accent:#2350c4; }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) { --bg:#12151b; --fg:#e7eaf0; --card:#1b2029; --line:#2b3240; --muted:#8e97a8; }
+  }
+  * { box-sizing: border-box; }
+  body { margin:0; font:14px/1.45 system-ui,-apple-system,"Segoe UI",sans-serif; background:var(--bg); color:var(--fg); }
+  header { padding:14px 20px; border-bottom:1px solid var(--line); display:flex; gap:16px; align-items:center; flex-wrap:wrap; }
+  header h1 { font-size:16px; margin:0; }
+  header .clock { color:var(--muted); }
+  main { display:grid; grid-template-columns: 340px 1fr; gap:16px; padding:16px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:10px; padding:14px; }
+  h2 { font-size:14px; margin:0 0 10px; }
+  label { display:block; font-size:12px; color:var(--muted); margin-top:8px; }
+  input, select { width:100%; padding:7px 8px; border:1px solid var(--line); border-radius:6px; background:var(--bg); color:var(--fg); font:inherit; }
+  button { padding:6px 10px; border:1px solid var(--line); border-radius:6px; background:var(--card); color:var(--fg); cursor:pointer; font:inherit; }
+  button.primary { background:var(--accent); color:#fff; border-color:var(--accent); }
+  button:disabled { opacity:.5; cursor:default; }
+  .row { display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+  table { width:100%; border-collapse:collapse; }
+  th, td { text-align:left; padding:8px 6px; border-bottom:1px solid var(--line); vertical-align:top; }
+  th { font-size:12px; color:var(--muted); font-weight:500; }
+  .pill { display:inline-block; padding:2px 8px; border-radius:999px; font-size:12px; border:1px solid var(--line); }
+  .s-SETTLED,.s-CLOSED,.s-REVERSED { color:var(--ok); }
+  .s-DEBITED_NOT_CREDITED,.s-AWAITING_REVERSAL,.s-STUCK,.s-PENDING { color:var(--warn); }
+  .s-OVERDUE,.s-ESCALATED { color:var(--bad); }
+  .v-PROCEED { color:var(--ok); } .v-NEEDS_APPROVAL,.v-WAIT { color:var(--warn); } .v-BLOCK { color:var(--bad); }
+  .muted { color:var(--muted); font-size:12px; }
+  pre { white-space:pre-wrap; background:var(--bg); border:1px solid var(--line); border-radius:6px; padding:10px; font-size:12px; max-height:260px; overflow:auto; }
+  .gate { display:flex; justify-content:space-between; gap:8px; padding:3px 0; font-size:12px; }
+  .ok { color:var(--ok); } .no { color:var(--bad); } .ap { color:var(--warn); }
+  .toast { position:fixed; bottom:16px; right:16px; background:var(--card); border:1px solid var(--line); border-radius:8px; padding:10px 14px; max-width:420px; display:none; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Pi Vaani v2</h1>
+  <span class="muted">Resolution and compliance layer. Never moves money.</span>
+  <input id="key" placeholder="API key (pvk_…)" style="width:260px" autocomplete="off">
+  <button onclick="saveKey()">Use key</button>
+  <button onclick="pause()">Pause automation</button>
+  <button onclick="requestResume()">Request resume</button>
+  <button onclick="confirmResume()">Confirm resume</button>
+  <div class="row">
+    <button onclick="advance(60)">+1 min</button>
+    <button onclick="advance(3600)">+1 hour</button>
+    <button onclick="advance(86400)">+1 day</button>
+    <button onclick="sweep()">Sweep all</button>
+    <button onclick="verifyAudit()">Verify audit</button>
+    <button onclick="load()">Refresh</button>
+  </div>
+</header>
+
+<main>
+  <section class="card">
+    <h2>New payment (simulator)</h2>
+    <form id="form">
+      <label>Payer VPA</label><input name="payer_vpa" value="ravi@upi" required>
+      <label>Merchant ID</label><input name="merchant_id" value="chai-stall-07" required>
+      <label>Amount (paise)</label><input name="amount_paise" type="number" value="4000" min="1" required>
+      <label>Kind</label>
+      <select name="kind"><option value="MERCHANT">Merchant payment (T+5)</option><option value="P2P">P2P transfer (T+1)</option></select>
+      <label>Simulated outcome</label>
+      <select name="sim_outcome">
+        <option value="success">Success</option>
+        <option value="debited_not_credited">Debited, not credited</option>
+        <option value="pending">Pending (hangs)</option>
+      </select>
+      <label>Simulated reversal behaviour</label>
+      <select name="sim_reversal_mode">
+        <option value="ok">Reverses</option>
+        <option value="fail">Partner errors</option>
+        <option value="never">Stays pending</option>
+      </select>
+      <div class="row"><button class="primary" type="submit">Create payment</button></div>
+      <p class="muted">Retapping the same payer, merchant and amount within two minutes is blocked.</p>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>Cases</h2>
+    <table>
+      <thead><tr><th>Case</th><th>Merchant</th><th>Amount</th><th>State</th><th>Deadline</th><th>Actions</th></tr></thead>
+      <tbody id="cases"><tr><td colspan="6" class="muted">Loading…</td></tr></tbody>
+    </table>
+  </section>
+
+  <section class="card" id="detail-card" style="grid-column: 1 / -1; display:none">
+    <h2 id="detail-title">Case detail</h2>
+    <div id="detail"></div>
+  </section>
+</main>
+
+<div class="toast" id="toast"></div>
+
+<script>
+const $ = (s) => document.querySelector(s);
+let selected = null;
+
+function toast(msg) {
+  const t = $("#toast"); t.textContent = msg; t.style.display = "block";
+  clearTimeout(window._t); window._t = setTimeout(() => t.style.display = "none", 3500);
+}
+async function api(path, method = "GET", body) {
+  const key = localStorage.getItem("pivaan.key") || "";
+  const res = await fetch(path, { method,
+    headers: {"Content-Type": "application/json", "X-API-Key": key},
+    body: body ? JSON.stringify(body) : undefined });
+  if (res.status === 401) throw new Error("set a valid API key in the header box");
+  if (res.status === 403) throw new Error("this action needs an ops key");
+  const data = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(data.error || res.statusText);
+  return data;
+}
+const rupees = (p) => "Rs " + (p / 100).toLocaleString("en-IN", { minimumFractionDigits: 2 });
+function countdown(s) {
+  if (s < 0) return `overdue by ${Math.abs(Math.floor(s / 3600))}h`;
+  if (s > 86400) return `${Math.floor(s / 86400)}d ${Math.floor((s % 86400) / 3600)}h left`;
+  return `${Math.floor(s / 3600)}h ${Math.floor((s % 3600) / 60)}m left`;
+}
+
+async function load() {
+  const { cases } = await api("/api/cases");
+  const body = $("#cases");
+  if (!cases.length) { body.innerHTML = '<tr><td colspan="6" class="muted">No cases yet. Create a payment.</td></tr>'; return; }
+  body.innerHTML = cases.map(c => `
+    <tr>
+      <td><a href="#" onclick="select('${c.id}');return false">${c.id}</a></td>
+      <td>${c.merchant_id}<div class="muted">${c.kind}</div></td>
+      <td>${rupees(c.amount_paise)}</td>
+      <td><span class="pill s-${c.state}">${c.state}</span></td>
+      <td>${countdown(c.seconds_to_deadline)}</td>
+      <td><button onclick="tick('${c.id}')">Tick</button></td>
+    </tr>`).join("");
+  if (selected) renderDetail(selected);
+}
+
+function saveKey() {
+  localStorage.setItem("pivaan.key", $("#key").value.trim());
+  toast("Key saved in this browser");
+  load().catch(e => toast(e.message));
+}
+$("#key").value = localStorage.getItem("pivaan.key") || "";
+
+async function select(id) { selected = id; await renderDetail(id); }
+
+async function renderDetail(id) {
+  const c = await api(`/api/cases/${id}`);
+  $("#detail-card").style.display = "block";
+  $("#detail-title").textContent = `Case ${c.case_id} · ${c.state}`;
+  const gates = (d) => d.gates.map(g => `
+    <div class="gate"><span>${g.name}</span>
+      <span class="${g.passed ? 'ok' : (g.needs_approval ? 'ap' : 'no')}">${g.passed ? 'pass' : (g.needs_approval ? 'needs approval' : 'fail')}</span></div>
+    <div class="muted" style="padding-left:4px">${g.detail}</div>`).join("");
+  $("#detail").innerHTML = `
+    <div class="row">
+      <span class="pill">PSP ref ${c.psp_ref}</span>
+      <span class="pill">Paid ${new Date(c.paid_at).toLocaleString("en-IN")}</span>
+      <span class="pill">Deadline ${countdown(c.seconds_to_deadline)}</span>
+      <span class="pill">Compensation ${rupees(c.compensation_paise)}</span>
+      ${c.approved ? '<span class="pill ok">approved by ops</span>' : ''}
+    </div>
+    <div class="row">
+      <button onclick="sim('${c.payment_id}','SUCCESS')">Partner: credited</button>
+      <button onclick="sim('${c.payment_id}','FAILED')">Partner: debited, not credited</button>
+      <button onclick="mode('${c.payment_id}','ok')">Reversal works</button>
+      <button onclick="mode('${c.payment_id}','fail')">Reversal errors</button>
+      <button onclick="mode('${c.payment_id}','never')">Reversal stalls</button>
+      <button onclick="tick('${c.case_id}')">Tick</button>
+      <button class="primary" onclick="approve('${c.case_id}')">Approve (ops)</button>
+    </div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:12px">
+      <div>
+        <h2>Timeline</h2>
+        <table><tbody>${c.events.map(e => `<tr><td class="muted">${new Date(e.at).toLocaleTimeString("en-IN")}</td><td>${e.from_state || "∅"} → <b>${e.to_state}</b><div class="muted">${e.reason}</div></td></tr>`).join("")}</tbody></table>
+      </div>
+      <div>
+        <h2>Decisions</h2>
+        ${c.decisions.map(d => `
+          <div style="margin-bottom:10px"><b>${d.action}</b> <span class="v-${d.verdict}">${d.verdict}</span>
+            <span class="muted">confidence ${d.confidence.toFixed(2)} · policy ${d.policy_version}</span>
+            ${gates(d)}</div>`).join("") || '<span class="muted">No decisions yet.</span>'}
+        <h2 style="margin-top:12px">Actions</h2>
+        ${c.actions.map(a => `<div class="muted">${a.type}: ${a.status} (attempts ${a.attempts})${a.last_error ? ' — ' + a.last_error : ''}</div>`).join("") || '<span class="muted">None.</span>'}
+      </div>
+    </div>
+    ${c.complaint ? `<h2 style="margin-top:12px">Complaint draft</h2><pre>${c.complaint.body.replace(/</g,'&lt;')}</pre>` : ''}`;
+}
+
+async function run(fn, msg) {
+  try { await fn(); if (msg) toast(msg); await load(); if (selected) await renderDetail(selected); }
+  catch (e) { toast("Error: " + e.message); }
+}
+const tick = (id) => run(() => api(`/api/cases/${id}/tick`, "POST"));
+const sweep = () => run(() => api("/api/sweep", "POST").then(r => toast(`Ticked ${r.ticked} cases`)), null);
+const advance = (s) => run(() => api("/api/clock/advance", "POST", { seconds: s }));
+const pause = () => run(() => api("/api/controls/automation", "POST", { paused: true }), "Automation paused");
+const requestResume = () => run(() => api("/api/controls/resume/request", "POST"), "Resume requested; a second operator must confirm");
+const confirmResume = () => run(() => api("/api/controls/resume/confirm", "POST"), "Automation resumed");
+const approve = (id) => run(() => api(`/api/cases/${id}/approve`, "POST", { approver: "ops-console" }), "Approved");
+const sim = (pid, final) => run(() => api(`/api/sim/payments/${pid}/resolve`, "POST", { final }));
+const mode = (pid, m) => run(() => api(`/api/sim/payments/${pid}/reversal-mode`, "POST", { mode: m }));
+async function verifyAudit() {
+  const r = await api("/api/audit/verify");
+  toast(r.ok ? `Audit chain intact (${r.checked} records)` : `Audit broken at record ${r.broken_at_seq}`);
+}
+
+$("#form").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = Object.fromEntries(new FormData(e.target).entries());
+  const body = { idem_key: "web-" + crypto.randomUUID(), payer_vpa: f.payer_vpa, merchant_id: f.merchant_id,
+                 amount_paise: parseInt(f.amount_paise, 10), kind: f.kind,
+                 sim_outcome: f.sim_outcome, sim_reversal_mode: f.sim_reversal_mode };
+  await run(async () => { const r = await api("/api/payments", "POST", body); selected = r.case_id; }, "Payment created");
+});
+
+load().catch(e => toast(e.message)); setInterval(() => load().catch(() => {}), 5000);
+</script>
+</body>
+</html>
