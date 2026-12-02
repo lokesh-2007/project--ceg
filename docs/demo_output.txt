@@ -1,0 +1,38 @@
+
+== 1. Debited, not credited, reversed  [case_b1a92e64be82]  final state: CLOSED
+   10:00:00 IST                     - -> PENDING              payment created
+   10:00:00 IST               PENDING -> DEBITED_NOT_CREDITED partner reports debited, not credited
+   10:00:00 IST  DEBITED_NOT_CREDITED -> AWAITING_REVERSAL    reversal clock running
+   10:00:00 IST     AWAITING_REVERSAL -> REVERSED             reversal confirmed by partner
+   10:00:00 IST              REVERSED -> CLOSED               auto-close after reversal
+   decision: REQUEST_REVERSAL PROCEED          conf 0.95
+
+== 2. Retap blocked: retap blocked: open case case_83261f6f925b exists for the same payer, merchant and amount
+
+== 2. Pending past threshold, then credited  [case_83261f6f925b]  final state: STUCK
+   10:00:00 IST                     - -> PENDING              payment created
+   10:03:20 IST               PENDING -> STUCK                pending beyond threshold
+   decision: WAIT             WAIT             conf 0.60
+
+== 2b. Credit confirmed  [case_83261f6f925b]  final state: CLOSED
+   10:00:00 IST                     - -> PENDING              payment created
+   10:03:20 IST               PENDING -> STUCK                pending beyond threshold
+   10:03:20 IST                 STUCK -> SETTLED              partner confirmed credit
+   10:03:20 IST               SETTLED -> CLOSED               auto-close after settlement
+   decision: WAIT             WAIT             conf 0.60
+   decision: NONE             NONE             conf 1.00
+
+== 3. Reversal fails, deadline passes, escalated  [case_6ed6b5821fa8]  final state: AWAITING_REVERSAL
+   10:03:20 IST                     - -> PENDING              payment created
+   10:03:20 IST               PENDING -> DEBITED_NOT_CREDITED partner reports debited, not credited
+   10:03:20 IST  DEBITED_NOT_CREDITED -> AWAITING_REVERSAL    reversal clock running
+   decision: REQUEST_REVERSAL PROCEED          conf 0.95
+
+== 3b. Partner reverses after escalation  [case_6ed6b5821fa8]  final state: AWAITING_REVERSAL
+   10:03:20 IST                     - -> PENDING              payment created
+   10:03:20 IST               PENDING -> DEBITED_NOT_CREDITED partner reports debited, not credited
+   10:03:20 IST  DEBITED_NOT_CREDITED -> AWAITING_REVERSAL    reversal clock running
+   decision: REQUEST_REVERSAL PROCEED          conf 0.95
+   compensation accrued: Rs 0.00
+
+Audit chain: {'ok': True, 'checked': 20, 'head': 'c6aacb7558e6af28f2d29a557e0b9c045bcdfde94223f43bb748ddbc47b402ed'}
