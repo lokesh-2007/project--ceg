@@ -31,7 +31,7 @@ from .db import tx
 from .decision import DecisionContext, Verdict, evaluate, recommend
 from .psp import PSPAdapter, PSPError
 from .resilience import CircuitBreaker, PSPGateway
-from .rules import (RETAP_WINDOW_SECONDS, RISK_WINDOW_SECONDS, STUCK_AFTER_SECONDS,
+from .rules import (RETAP_WINDOW_SECONDS, RISK_MAX_PAYMENTS_IN_WINDOW, RISK_WINDOW_SECONDS, STUCK_AFTER_SECONDS,
                     TRANSITIONS, CaseState as S, PaymentKind, delay_compensation_paise,
                     reversal_deadline)
 
@@ -73,11 +73,17 @@ class PivaanService:
                  token_secret: str = "dev-only-change-me", *,
                  merchant_reversal_cap: int = DEFAULT_MERCHANT_REVERSAL_CAP,
                  breaker: CircuitBreaker | None = None,
-                 gateway_sleep=None) -> None:
+                 gateway_sleep=None,
+                 retap_window_seconds: int = RETAP_WINDOW_SECONDS,
+                 risk_window_seconds: int = RISK_WINDOW_SECONDS,
+                 risk_max_payments: int = RISK_MAX_PAYMENTS_IN_WINDOW) -> None:
         self.conn = conn
         self.clock = clock
         self.stuck_after = stuck_after_seconds
         self.merchant_reversal_cap = merchant_reversal_cap
+        self.retap_window = retap_window_seconds
+        self.risk_window = risk_window_seconds
+        self.risk_max_payments = risk_max_payments
         self._token_secret = token_secret.encode("utf-8")
         self._lock = threading.RLock()
         self._owner = f"{socket.gethostname()}:{os.getpid()}:{uuid.uuid4().hex[:6]}"
@@ -112,7 +118,7 @@ class PivaanService:
                    WHERE p.payer_token=? AND p.merchant_id=? AND p.amount_paise=?
                      AND p.created_at>=? AND c.state!=?""",
                 (token, merchant_id, amount_paise,
-                 _iso(now - timedelta(seconds=RETAP_WINDOW_SECONDS)), S.CLOSED.value),
+                 _iso(now - timedelta(seconds=self.retap_window)), S.CLOSED.value),
             ).fetchone()
             if guard:
                 raise Conflict(f"retap blocked: open case {guard['case_id']} exists for "
@@ -222,13 +228,8 @@ class PivaanService:
 
     def stale_intents(self, older_than_seconds: int = 900) -> list[dict[str, Any]]:
         """Payments the partner has never confirmed. Ops reviews these by hand."""
-        cutoff = _iso(self.clock.now() - timedelta(seconds=older_than_seconds))
-        rows = self.conn.execute(
-            """SELECT p.id AS payment_id, p.merchant_id, p.amount_paise, p.created_at, c.id AS case_id
-               FROM payments p JOIN cases c ON c.payment_id = p.id
-               WHERE p.status = 'INTENT' AND p.created_at < ? ORDER BY p.created_at""",
-            (cutoff,)).fetchall()
-        return [dict(r) for r in rows]
+        from . import reports
+        return reports.stale_intents(self.conn, self.clock.now(), older_than_seconds)
 
     # ----------------------------------------------------------------- leases
     def _try_lease(self, case_id: str) -> bool:
@@ -315,6 +316,7 @@ class PivaanService:
             merchant_recent_reversals=safety.merchant_reversals_since(
                 self.conn, payment["merchant_id"], now),
             merchant_reversal_cap=self.merchant_reversal_cap,
+            risk_max_payments=self.risk_max_payments,
         )
         verdict = evaluate(proposal, ctx)
         with tx(self.conn):
@@ -520,7 +522,7 @@ class PivaanService:
         return bool(row and row["status"] == "DONE")
 
     def _payer_recent(self, token: str, now: datetime) -> int:
-        since = _iso(now - timedelta(seconds=RISK_WINDOW_SECONDS))
+        since = _iso(now - timedelta(seconds=self.risk_window))
         row = self.conn.execute(
             "SELECT COUNT(*) AS n FROM payments WHERE payer_token=? AND created_at>=?",
             (token, since)).fetchone()
