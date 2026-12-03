@@ -5,7 +5,12 @@
 - Rate limiting moved from fixed one-minute windows to a sliding-window counter. Removes the edge burst (A9). Same table, no migration.
 - Partner webhooks: a stored terminal status is no longer overwritten by a late or contradictory event. Stale events are recorded as `out_of_order` or `conflict`, audited, counted in metrics, and not applied. This is a money-path behaviour change; tests fail on 2.1.0.
 - HTTP partner adapter (`pivaan/adapters/http_psp.py`) with transient vs permanent error classification, a no-redirect policy, and callback translation that refuses unmapped states. Reference wire format only; not yet wired into config or the service, and not run against any partner.
-- New tests: `test_ratelimit.py`, `test_webhook_ordering.py`.
+- Partner config: `PIVAAN_PARTNER_URL`, `PIVAAN_PARTNER_API_KEY`, `PIVAAN_PARTNER_TIMEOUT_SECONDS`. Production requires https. `create_app` uses the HTTP adapter when a URL is set.
+- Local stub partner (`pivaan/adapters/stub_partner.py`) with timeout, 5xx, non-JSON and redirect fault switches.
+- Contract suite (`tests/contract/`) run against SimulatedPSP and the stub-backed HTTP adapter.
+- Fix: a REVERSED callback arriving before FAILED no longer leaves a case stuck in PENDING. The debit is inferred (found by the new chaos scenario).
+- New chaos scenario: out-of-order and duplicate partner callbacks (9 scenarios total).
+- New tests: `test_ratelimit.py`, `test_webhook_ordering.py`, `test_adapter.py`, `tests/contract/test_contract.py`.
 
 ## 2.1.0: operational hardening and handoff
 

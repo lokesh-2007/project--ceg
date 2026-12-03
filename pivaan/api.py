@@ -92,11 +92,14 @@ def create_app(settings: Settings | None = None, *, db_path: str | None = None, 
     stuck = base.stuck_after_seconds if stuck_after_seconds is None else stuck_after_seconds
     if clock is None:
         clock = SystemClock() if base.clock == "system" else ManualClock()
+    if psp is None and base.partner_url:
+        from .adapters import build_adapter
+        psp = build_adapter(base)
     if psp is None:
         if base.is_production:
             # Fail closed: the simulator reports every payment as successful, so it must
-            # never run in production. Deploy only after a real partner adapter is wired in.
-            raise ConfigError("production requires a partner adapter; none is configured yet")
+            # never run in production. Set PIVAAN_PARTNER_URL to a real partner adapter.
+            raise ConfigError("production requires a partner adapter; set PIVAAN_PARTNER_URL")
         psp = SimulatedPSP()
     conn = connect(url)
     breaker = DBCircuitBreaker(conn, "partner", failure_threshold=base.breaker_failures,

@@ -363,7 +363,12 @@ class PivaanService:
         deadline = _parse(case["deadline_at"])
 
         if state in (S.PENDING, S.STUCK):
-            if status == "SUCCESS":
+            if status == "REVERSED":
+                # A reversal can only follow a debit. If the partner's reversed event arrives before
+                # any failed event (out-of-order delivery), infer the debit so the case can finish.
+                self._move(case_id, S.DEBITED_NOT_CREDITED, "partner reports reversed; debit inferred", now)
+                state = S.DEBITED_NOT_CREDITED
+            elif status == "SUCCESS":
                 self._move(case_id, S.SETTLED, "partner confirmed credit", now)
             elif status == "FAILED":
                 self._move(case_id, S.DEBITED_NOT_CREDITED, "partner reports debited, not credited", now)

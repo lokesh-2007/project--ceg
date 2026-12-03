@@ -96,3 +96,12 @@ def test_events_arriving_in_the_right_order_still_work(svc):
     assert svc.apply_partner_event("evt-x2", ref, "FAILED")["applied"] is True
     assert svc.apply_partner_event("evt-x3", ref, "REVERSED")["applied"] is True
     assert svc.case_view(p["case_id"])["state"] == "CLOSED"
+
+
+def test_reversed_arriving_before_failed_still_closes_the_case(svc):
+    """2.2 fix: a REVERSED event can reach a case that has not yet seen FAILED. It must not stall in PENDING."""
+    p = make_payment(svc, n=906, outcome="debited_not_credited")
+    ref = ref_of(svc, p)
+    svc.apply_partner_event("evt-early-r", ref, "REVERSED")
+    assert svc.case_view(p["case_id"])["state"] == "CLOSED"
+    assert svc.invariants()["violations"] == []

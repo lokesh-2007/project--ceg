@@ -226,6 +226,26 @@ def crash_after_intent_recovers_once():
                   f"status={row['status']} partner_payments={len(psp._payments)}")
 
 
+def out_of_order_partner_callbacks_never_regress():
+    """Callbacks arrive reordered and duplicated. A stale event must never move a settled case backwards."""
+    svc, clock, _ = _service()
+    p = _pay(svc, 400, sim_outcome="debited_not_credited")
+    ref = svc._payment_row(p["payment_id"])["psp_ref"]
+    # Partner timeline: IN_PROGRESS -> DEBIT_NO_CREDIT -> REFUNDED. Delivered as REFUNDED, stale
+    # DEBIT_NO_CREDIT, stale IN_PROGRESS, then a duplicate REFUNDED.
+    delivered = [("evt-ooo-3", ref, "REVERSED"), ("evt-ooo-2", ref, "FAILED"),
+                 ("evt-ooo-1", ref, "PENDING"), ("evt-ooo-3", ref, "REVERSED")]
+    replies = [svc.apply_partner_event(*d) for d in delivered]
+    held = svc._payment_row(p["payment_id"])["partner_status"]
+    state = svc.case_view(p["case_id"])["state"]
+    stale_refused = [r.get("reason") for r in replies[1:3]]
+    ok = (held == "REVERSED" and replies[3] == {"duplicate": True}
+          and stale_refused == ["out_of_order", "out_of_order"]
+          and state == "CLOSED" and _clean(svc))
+    return Result("out-of-order and duplicate partner callbacks", ok,
+                  f"held={held} refused={stale_refused} state={state}")
+
+
 SCENARIOS: list[Callable[[], Result]] = [
     flaky_partner_still_settles,
     duplicate_webhooks_apply_once,
@@ -235,6 +255,7 @@ SCENARIOS: list[Callable[[], Result]] = [
     retap_storm_creates_one_case,
     kill_switch_during_incident,
     crash_after_intent_recovers_once,
+    out_of_order_partner_callbacks_never_regress,
 ]
 
 

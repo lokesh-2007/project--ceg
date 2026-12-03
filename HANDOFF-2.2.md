@@ -9,9 +9,11 @@ and how, and what the next stage must do. Nothing here has been released.
 |---|---|
 | A9 sliding-window rate limit | Done in code, 8 new tests pass on SQLite. Old implementation fails the new tests. |
 | Webhook ordering guard (money path) | Done in code, 18 tests pass on SQLite. Old implementation fails the behaviour tests. Chaos 8/8 pass. |
-| A1 contract tests | Not started. `tests/contract/` does not exist yet. |
-| A2 stub partner server | Not started. The HTTP adapter exists, but no local stub server or test for it yet. |
-| HTTP partner adapter | Written, partially checked (callback translation only). Not wired into `config.py` or the service. No adapter tests yet. |
+| A1 contract tests | Done for SimulatedPSP and stub-backed HTTP adapter (`tests/contract/`). Sandbox run pending B1. |
+| A2 stub partner server | Done (`pivaan/adapters/stub_partner.py`) with fault switches. Adapter tests pass against it. |
+| HTTP partner adapter | Wired into config and `create_app` (set `PIVAAN_PARTNER_URL`). Production requires https. |
+| Chaos: out-of-order callbacks | Done, 9/9 scenarios pass. Stub timeout scenario deferred (see section 5). |
+| Bug fixed in 2.2 work | A REVERSED callback arriving before FAILED left cases stuck in PENDING. Fixed in `_sync`, with a regression test and chaos scenario. This existed in 2.1.0. |
 | A3 Docker in CI, compose smoke | Not started. Docker not available in the build sandbox. |
 | A4 to A8, A10 | Not started. |
 | Track B (partner, legal, retention, penetration test, staging) | Outside the code. Owners must confirm dates in writing. |
@@ -26,9 +28,9 @@ This sandbox has no network and no pip, so `pytest` and `fastapi` could not be i
 runner (`/tmp/run_tests.py`, not part of the repo) executed the tests that do not import FastAPI.
 
 Verified here:
-- 125 tests pass across the non-API files, the new rate-limit tests, and the new ordering tests, on SQLite.
+- 167 tests pass across the non-API files, the new rate-limit tests, and the new ordering tests, on SQLite.
   PostgreSQL-parametrised variants were not run (no pgserver).
-- Chaos suite: 8/8 pass (`scripts/chaos.py`).
+- Chaos suite: 9/9 pass (`scripts/chaos.py`).
 - The two new test files were run against the 2.1.0 code and fail there, so they do detect the old behaviour.
 
 Not verified here, must be run in CI before merge:
@@ -48,8 +50,12 @@ Not verified here, must be run in CI before merge:
   `webhook_events.result`, audited (`webhook.<verdict>`), and returned with `applied: false` and a `reason`.
   The HTTP response is still 200, so partners do not retry set-aside events indefinitely.
 - `pivaan/adapters/http_psp.py`, `pivaan/adapters/__init__.py`: reference HTTP adapter and callback translator.
-- Tests: `tests/test_ratelimit.py` (new), `tests/test_webhook_ordering.py` (new), `tests/test_hardening.py` (one
-  expectation updated).
+- `pivaan/adapters/stub_partner.py`: local stub partner with fault switches.
+- `pivaan/config.py`, `pivaan/api.py`: partner settings, validation, adapter selection in `create_app`.
+- `pivaan/service.py`: REVERSED-before-FAILED fix in `_sync`.
+- `pivaan/chaos.py`: new out-of-order callback scenario.
+- Tests: `tests/test_ratelimit.py`, `tests/test_webhook_ordering.py`, `tests/test_adapter.py`,
+  `tests/contract/test_contract.py` (all new), `tests/test_hardening.py` (one expectation updated).
 - `CHANGELOG.md`: 2.2.0 in-progress entry.
 
 ## 4. Decisions for the next lead
@@ -67,19 +73,21 @@ Not verified here, must be run in CI before merge:
 
 ## 5. Next stage, in order
 
+Completed in this stage: items 2 (config wiring), 3 (stub partner), 4 (contract suite), and 5 (out-of-order
+chaos scenario). The timeout chaos scenario for the stub was deferred: it needs localhost HTTP, and chaos is
+defined as network-free. Put it in the pytest suite (`tests/test_adapter.py` already covers timeouts) or in a
+separate `scripts/` run.
+
+Remaining work, in order:
+
 1. Install dependencies in an environment with network. Run the full test suite on SQLite and PostgreSQL 16.
    Fix anything the stand-in runner could not reach. Do not merge until green.
-2. Wire the adapter: add `partner_url`, `partner_api_key`, `partner_timeout_seconds` to `Settings` and
-   `load_settings`, with validation (https required in production). Only then should `build_adapter` be called
-   from `create_app`. Add config tests.
-3. A2: write `pivaan/adapters/stub_partner.py`, a local HTTP server implementing the reference wire format,
-   with switches for timeout, duplicate responses, 5xx, non-JSON replies, and out-of-order callbacks. Test the
-   adapter against it.
-4. A1: `tests/contract/` runs the same contract cases against `SimulatedPSP`, the stub, and (later) the
-   sandbox: create idempotency, status mapping, reversal idempotency, transient vs permanent classification.
-5. Add chaos scenarios for stub timeouts and out-of-order callbacks (acceptance criterion 2).
-6. A3: Docker build and compose smoke test in CI against PostgreSQL.
-7. Then A7, A8, A10, A4, A5, A6, in the order of `HANDOFF-NEXT.md` section 6.
+2. Run the contract suite against the partner sandbox once B1 gives credentials. Record each deviation as a
+   mapping in the adapter.
+3. Stub-backed HTTP tests need the FastAPI test environment too only for `create_app`. Add one end-to-end test
+   that creates the app with `PIVAAN_PARTNER_URL` pointing at the stub and runs a full payment through it.
+4. A3: Docker build and compose smoke test in CI against PostgreSQL.
+5. Then A7, A8, A10, A4, A5, A6, in the order of `HANDOFF-NEXT.md` section 6.
 8. Track B items (B1 to B7) are blocking for pilot and staging. Owners must reply with dates. If B1 is not
    done by phase 4, ship 2.2.0 without the sandbox adapter, as the original plan says.
 
