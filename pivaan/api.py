@@ -102,7 +102,10 @@ def create_app(settings: Settings | None = None, *, db_path: str | None = None, 
     breaker = DBCircuitBreaker(conn, "partner", failure_threshold=base.breaker_failures,
                                reset_timeout=base.breaker_reset_seconds, clock=clock)
     service = PivaanService(conn, psp, clock, stuck, token_secret=base.token_secret,
-                            merchant_reversal_cap=base.merchant_reversal_cap, breaker=breaker)
+                            merchant_reversal_cap=base.merchant_reversal_cap, breaker=breaker,
+                            retap_window_seconds=base.retap_window_seconds,
+                            risk_window_seconds=base.risk_window_seconds,
+                            risk_max_payments=base.risk_max_payments)
     stop = threading.Event()
 
     def sweeper() -> None:
@@ -328,6 +331,13 @@ def create_app(settings: Settings | None = None, *, db_path: str | None = None, 
     @app.get("/api/intents/stale")
     def stale_intents(p: auth.Principal = Depends(ops_only)):
         return {"stale": service.stale_intents()}
+
+    @app.get("/api/intents/stale.csv", include_in_schema=False)
+    def stale_intents_csv(p: auth.Principal = Depends(ops_only)):
+        from fastapi.responses import PlainTextResponse
+        from . import reports
+        text = reports.to_csv(reports.stale_intents(conn, clock.now()))
+        return PlainTextResponse(text, media_type="text/csv")
 
     @app.post("/api/intents/{payment_id}/void")
     def void_intent(payment_id: str, body: NoteIn, p: auth.Principal = Depends(ops_only)):
