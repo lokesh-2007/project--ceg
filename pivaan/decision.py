@@ -42,6 +42,7 @@ class DecisionContext:
     automation_paused: bool = False
     merchant_recent_reversals: int = 0
     merchant_reversal_cap: int = 50
+    risk_max_payments: int = RISK_MAX_PAYMENTS_IN_WINDOW   # configurable; default is the policy value
 
 
 @dataclass
@@ -137,7 +138,7 @@ def evaluate(proposal: Proposal, ctx: DecisionContext) -> Verdict:
             needs_approval=not within_cap,
         ))
 
-    risk_ok = ctx.payer_recent_count <= RISK_MAX_PAYMENTS_IN_WINDOW
+    risk_ok = ctx.payer_recent_count <= ctx.risk_max_payments
     gates.append(GateResult(
         "risk",
         passed=risk_ok or ctx.approved,
