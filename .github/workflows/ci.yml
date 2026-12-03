@@ -10,10 +10,26 @@ jobs:
           python-version: "3.12"
       - run: pip install -r requirements-dev.txt
       - run: PYTHONPATH=. pytest -q
+      - run: PYTHONPATH=. python scripts/chaos.py
       - run: python scripts/demo.py > /dev/null
   docker:
     runs-on: ubuntu-latest
     needs: test
+    env:
+      POSTGRES_PASSWORD: ci-postgres-password
+      PIVAAN_TOKEN_SECRET: ci-token-secret-0123456789abcdefghij
+      PIVAAN_WEBHOOK_SECRET: ci-webhook-secret-0123456789abcdefghij
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -t pivaan:ci .
+      - name: Build image
+        run: docker build -t pivaan:ci .
+      - name: Start stack (PostgreSQL + app) and wait for healthy
+        run: docker compose up -d --wait --wait-timeout 120
+      - name: Smoke test against PostgreSQL
+        run: ./scripts/smoke.sh
+      - name: Dump logs on failure
+        if: failure()
+        run: docker compose logs --no-color
+      - name: Tear down
+        if: always()
+        run: docker compose down -v
