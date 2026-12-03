@@ -30,6 +30,9 @@ class Settings:
     breaker_reset_seconds: float
     webhook_secret: str
     log_level: str
+    retap_window_seconds: int = 120   # same payer/merchant/amount inside this => blocked
+    risk_window_seconds: int = 600    # rolling window for payer velocity
+    risk_max_payments: int = 5        # more than this in the window => human approval
     clock: str = "manual"          # "system" (real time) or "manual" (simulated, demo only)
     retention_days: int = 365      # payer tokens on closed cases are redacted after this
     rate_limit_per_minute: int = 120
@@ -59,6 +62,9 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
         breaker_failures=int(e.get("PIVAAN_BREAKER_FAILURES", "3")),
         breaker_reset_seconds=float(e.get("PIVAAN_BREAKER_RESET_SECONDS", "30")),
         log_level=e.get("PIVAAN_LOG_LEVEL", "INFO").upper(),
+        retap_window_seconds=int(e.get("PIVAAN_RETAP_WINDOW_SECONDS", "120")),
+        risk_window_seconds=int(e.get("PIVAAN_RISK_WINDOW_SECONDS", "600")),
+        risk_max_payments=int(e.get("PIVAAN_RISK_MAX_PAYMENTS", "5")),
         retention_days=int(e.get("PIVAAN_RETENTION_DAYS", "365")),
         rate_limit_per_minute=int(e.get("PIVAAN_RATE_LIMIT_PER_MINUTE", "120")),
         clock=e.get("PIVAAN_CLOCK", "manual" if _flag(e.get("PIVAAN_SIMULATOR", "1")) else "system").lower(),
@@ -82,6 +88,10 @@ def validate(s: Settings) -> None:
         raise ConfigError("merchant reversal cap must be positive")
     if s.sweep_seconds < 0 or s.stuck_after_seconds <= 0:
         raise ConfigError("sweep and stuck-after intervals must be positive")
+    if s.retap_window_seconds <= 0 or s.risk_window_seconds <= 0:
+        raise ConfigError("retap and risk windows must be positive")
+    if s.risk_max_payments < 1:
+        raise ConfigError("risk max payments must be at least 1")
     if not s.is_production:
         return
     problems = []
