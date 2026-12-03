@@ -134,6 +134,50 @@ Before any change to decision logic, run `python scripts/chaos.py`. It must repo
 - Lists are paginated. Pass `next_cursor` back as `cursor` to get the next page.
 - A 500 response contains a `request_id`. Give that ID to engineering to find the full log entry.
 
+## 12. Daily stale intent report
+
+**Purpose:** a file ops can work through each morning, instead of hunting for stale intents.
+
+Run once a day, after the business day starts (for example 09:00 IST):
+
+```bash
+PIVAAN_DATABASE_URL=postgresql://... python scripts/stale_intents_report.py --out /secure/reports/stale-$(date +%F).csv
+```
+
+Or, with an ops key, `GET /api/intents/stale.csv`. Both return the same columns:
+`payment_id, case_id, merchant_id, amount_paise, created_at, age_minutes`. Payer identity is not included.
+
+The report is read-only. For each row, follow procedure 4. Unconfirmed intents older than 15 minutes
+are included; use `--older-than` to change the threshold.
+
+## 13. Tunable thresholds
+
+Each value below is read from the environment at startup. Changing one takes effect on the next restart.
+Defaults equal the values the decision policy was tested with (`POLICY_VERSION` 2026-11.1), so an unset
+variable never changes behaviour. Every change must be recorded in the table below with the date, the
+value, and the reason, and the chaos suite must pass with it.
+
+| Variable | Default | What it controls | Why this default |
+|---|---|---|---|
+| `PIVAAN_STUCK_AFTER_SECONDS` | 120 | Pending time before STUCK | Partner settlement is usually seconds; 2 minutes separates slow from missing |
+| `PIVAAN_BREAKER_FAILURES` | 3 | Consecutive failures that open the partner circuit | Three failures in a row is unlikely to be noise |
+| `PIVAAN_BREAKER_RESET_SECONDS` | 30 | Cooldown before one probe | Short enough to recover fast, long enough not to hammer a struggling partner |
+| `PIVAAN_MERCHANT_DAILY_REVERSAL_CAP` | 50 | Automatic reversals per merchant per day before approval is needed | Placeholder: tune on real volume |
+| `PIVAAN_RETAP_WINDOW_SECONDS` | 120 | Same payer, merchant and amount inside this window are blocked | Covers a double tap and a quick retry |
+| `PIVAAN_RISK_WINDOW_SECONDS` | 600 | Window for counting a payer's payments | Ten minutes catches a burst without catching normal use |
+| `PIVAAN_RISK_MAX_PAYMENTS` | 5 | Payments per payer in the window before human approval | Placeholder: tune on real velocity data |
+| `PIVAAN_RATE_LIMIT_PER_MINUTE` | 120 | API requests per key per minute (sliding window) | Generous for ops tooling; see section 11 |
+
+**Not configurable, by design:** the reversal windows (calendar days, pending compliance decision B4), the
+confidence floor, the hard amount ceiling, and the reversal attempt limit. These are part of the decision
+policy. Changing them requires a `POLICY_VERSION` bump and a chaos run.
+
+### Threshold change log
+
+| Date | Variable | Old | New | Reason | Owner |
+|---|---|---|---|---|---|
+| | | | | | |
+
 ## Key numbers
 
 | Setting | Default | Meaning |
@@ -145,3 +189,5 @@ Before any change to decision logic, run `python scripts/chaos.py`. It must repo
 | Breaker reset | 30 s | Cooldown before one probe is allowed |
 | Daily reversal cap | 50 per merchant | Automatic reversals beyond this need approval |
 | Resume request expiry | 1 hour | Time a resume request stays valid |
+| Retap window | 120 s | Same payer, merchant and amount blocked inside this |
+| Payer velocity | 5 payments per 600 s | More than this needs approval |
