@@ -1,21 +1,11 @@
 # Changelog
 
-## 2.2.0: ready for a partner sandbox (engineering track)
+## 2.2.0 (in progress): engineering track, unreleased
 
-- Partner adapter contract suite (`tests/contract/`): seven checks any adapter must pass. Runs against
-  the simulator and the HTTP stub.
-- HTTP partner adapter (`pivaan/adapters/http_partner.py`, stdlib only). Maps timeouts, resets and 5xx to
-  transient errors, and 4xx to permanent ones.
-- Local stub partner (`pivaan/adapters/stub_partner.py`) with controllable timeouts, lost replies and outages.
-- Chaos scenarios 9 and 10: partner timeouts and lost replies over HTTP; out-of-order partner callbacks.
-- Rate limiting changed from fixed to sliding window. Bursts across a window boundary can no longer
-  exceed the limit. Existing tests updated; a 61-second wait no longer frees a full quota.
-- Thresholds configurable: retap window, payer velocity window and limit (`PIVAAN_RETAP_WINDOW_SECONDS`,
-  `PIVAAN_RISK_WINDOW_SECONDS`, `PIVAAN_RISK_MAX_PAYMENTS`). Defaults unchanged. Documented in RUNBOOK section 13.
-- Daily stale-intent report: `scripts/stale_intents_report.py` and `GET /api/intents/stale.csv`.
-- CI: the Docker job now starts the compose stack (PostgreSQL and app), waits for healthy, and runs
-  `scripts/smoke.sh`. Runs the chaos suite in CI.
-- Fix: `docker-compose.yml` did not set `PIVAAN_WEBHOOK_SECRET`, so production refused to start.
+- Rate limiting moved from fixed one-minute windows to a sliding-window counter. Removes the edge burst (A9). Same table, no migration.
+- Partner webhooks: a stored terminal status is no longer overwritten by a late or contradictory event. Stale events are recorded as `out_of_order` or `conflict`, audited, counted in metrics, and not applied. This is a money-path behaviour change; tests fail on 2.1.0.
+- HTTP partner adapter (`pivaan/adapters/http_psp.py`) with transient vs permanent error classification, a no-redirect policy, and callback translation that refuses unmapped states. Reference wire format only; not yet wired into config or the service, and not run against any partner.
+- New tests: `test_ratelimit.py`, `test_webhook_ordering.py`.
 
 ## 2.1.0: operational hardening and handoff
 

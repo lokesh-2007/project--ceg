@@ -226,68 +226,6 @@ def crash_after_intent_recovers_once():
                   f"status={row['status']} partner_payments={len(psp._payments)}")
 
 
-def http_partner_timeouts_and_lost_replies():
-    """Real transport behaviour: a create whose reply is lost, then a create that times out.
-    Neither may create a second partner payment, and both must settle after recovery."""
-    from .adapters.http_partner import HttpPSPAdapter
-    from .adapters.stub_partner import StubPartner
-    stub = StubPartner(lose_next_creates=1)
-    url = stub.start()
-    try:
-        adapter = HttpPSPAdapter(url, timeout=1.0)
-        svc, clock, _ = _service(adapter)
-        first = [_pay(svc, 500 + n, sim_outcome="success", merchant=f"h{n}") for n in range(3)]
-        clock.advance(61)                        # the breaker opened on the lost reply; wait it out
-        svc.sweep()
-        confirmed_first = all(svc._payment_row(p["payment_id"])["status"] == "CONFIRMED" for p in first)
-        # Now the partner is slow: the client gives up before the reply arrives.
-        stub.delay_seconds = 0.5
-        adapter.timeout = 0.05
-        slow = _pay(svc, 510, sim_outcome="success", merchant="slow")
-        slow_status = svc._payment_row(slow["payment_id"])["status"]
-        stub.delay_seconds = 0.0
-        adapter.timeout = 1.0
-        clock.advance(61)
-        svc.sweep()
-        import time as _t
-        _t.sleep(0.6)                            # let the slow server thread finish its create
-        slow_done = svc._payment_row(slow["payment_id"])["status"] == "CONFIRMED"
-        partner_payments = len(stub.psp._payments)
-        ok = (confirmed_first and slow_status == "INTENT" and slow_done
-              and partner_payments == 4 and _clean(svc))
-        return Result("partner timeouts and lost replies over HTTP", ok,
-                      f"confirmed_first={confirmed_first} slow_intent={slow_status == 'INTENT'} "
-                      f"slow_settled={slow_done} partner_payments={partner_payments}")
-    finally:
-        stub.stop()
-
-
-def out_of_order_callbacks_do_not_change_the_outcome():
-    """Partner sends FAILED then SUCCESS, but our system receives them reversed, so the stale
-    FAILED is applied last. The partner's current status is authoritative, so the case must
-    settle as success and no reversal may be requested."""
-    from .adapters.http_partner import HttpPSPAdapter
-    from .adapters.stub_partner import StubPartner
-    stub = StubPartner()
-    url = stub.start()
-    try:
-        svc, clock, _ = _service(HttpPSPAdapter(url, timeout=1.0))
-        p = _pay(svc, 600, sim_outcome="pending")
-        ref = svc._payment_row(p["payment_id"])["psp_ref"]
-        stub.psp.resolve(ref, "SUCCESS")                 # the partner's truth
-        stub.emit("cb-1", ref, "FAILED")                 # produced first
-        stub.emit("cb-2", ref, "SUCCESS")                # produced second
-        for cb in reversed(stub.callbacks):              # delivered out of order
-            svc.apply_partner_event(cb.event_id, cb.psp_ref, cb.status)
-        svc.tick(p["case_id"])
-        state = svc.case_view(p["case_id"])["state"]
-        reversals = len(stub.psp._reversal_results)
-        ok = state == "CLOSED" and reversals == 0 and _clean(svc)
-        return Result("out-of-order partner callbacks", ok, f"state={state} reversals={reversals}")
-    finally:
-        stub.stop()
-
-
 SCENARIOS: list[Callable[[], Result]] = [
     flaky_partner_still_settles,
     duplicate_webhooks_apply_once,
@@ -297,8 +235,6 @@ SCENARIOS: list[Callable[[], Result]] = [
     retap_storm_creates_one_case,
     kill_switch_during_incident,
     crash_after_intent_recovers_once,
-    http_partner_timeouts_and_lost_replies,
-    out_of_order_callbacks_do_not_change_the_outcome,
 ]
 
 

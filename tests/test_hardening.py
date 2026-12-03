@@ -29,7 +29,7 @@ def test_rate_limit_blocks_after_the_window_quota(tmp_path):
     assert codes[:5] == [200] * 5 and codes[5:] == [429, 429]
 
 
-def test_rate_limit_is_per_key_and_resets_next_window(tmp_path):
+def test_rate_limit_is_per_key_and_recovers_after_the_window(tmp_path):
     app, client = client_for(tmp_path, rate=3)
     conn = app.state.service.conn
     a = auth.create_key(conn, name="a", role="ops")
@@ -38,8 +38,10 @@ def test_rate_limit_is_per_key_and_resets_next_window(tmp_path):
         client.get("/api/cases", headers={"X-API-Key": a})
     assert client.get("/api/cases", headers={"X-API-Key": a}).status_code == 429
     assert client.get("/api/cases", headers={"X-API-Key": b}).status_code == 200
-    # Sliding window: earlier requests keep counting, weighted by recency, until a full window passes.
-    app.state.service.clock.advance(121)
+    # 2.2: sliding window. 61 seconds is not enough, because the last window still counts in part.
+    app.state.service.clock.advance(61)
+    assert client.get("/api/cases", headers={"X-API-Key": a}).status_code == 429
+    app.state.service.clock.advance(60)
     assert client.get("/api/cases", headers={"X-API-Key": a}).status_code == 200
 
 

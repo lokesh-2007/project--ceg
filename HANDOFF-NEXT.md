@@ -1,4 +1,4 @@
-# Pi Vaani: Handoff for Version 2.2.0
+# Pi Vaani: Handoff for Version 2.2.0 (see HANDOFF-2.2.md for current progress)
 
 Prepared against baseline 2.1.0. Read `HANDOFF.md` first for the current system. This file covers what the
 next version must deliver, how to know it is done, and what must be decided before work starts.

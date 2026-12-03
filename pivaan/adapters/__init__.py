@@ -1,6 +1,18 @@
-"""Partner adapters. Each implements the PSPAdapter protocol in pivaan/psp.py.
+"""Partner adapters. `build_adapter` turns settings into the adapter the service should use."""
+from __future__ import annotations
 
-  http_partner.HttpPSPAdapter   client for a partner's HTTP API (stdlib only)
-  stub_partner.StubPartner      local HTTP stub that behaves like the partner contract,
-                                with controllable timeouts, lost replies and outages
-"""
+from typing import Any
+
+from .http_psp import DEFAULT_STATUS_MAP, HTTPPartnerAdapter, UnmappableEvent, translate_callback
+
+
+def build_adapter(settings: Any):
+    """Return the configured adapter, or None when no partner is configured."""
+    if not getattr(settings, "partner_url", ""):
+        return None
+    return HTTPPartnerAdapter(settings.partner_url, api_key=settings.partner_api_key,
+                              timeout=settings.partner_timeout_seconds)
+
+
+__all__ = ["DEFAULT_STATUS_MAP", "HTTPPartnerAdapter", "UnmappableEvent", "build_adapter",
+           "translate_callback"]
