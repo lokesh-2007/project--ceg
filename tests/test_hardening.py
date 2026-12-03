@@ -38,7 +38,8 @@ def test_rate_limit_is_per_key_and_resets_next_window(tmp_path):
         client.get("/api/cases", headers={"X-API-Key": a})
     assert client.get("/api/cases", headers={"X-API-Key": a}).status_code == 429
     assert client.get("/api/cases", headers={"X-API-Key": b}).status_code == 200
-    app.state.service.clock.advance(61)
+    # Sliding window: earlier requests keep counting, weighted by recency, until a full window passes.
+    app.state.service.clock.advance(121)
     assert client.get("/api/cases", headers={"X-API-Key": a}).status_code == 200
 
 
