@@ -12,7 +12,7 @@ own copy, which contains every 2.4 change. Read HANDOFF-2.4.md first. Nothing he
 | Runbook | informational metrics documented in section 10 | `test_observability.py` |
 | Audit | string values redacted before storage; chain still verifies | `test_observability.py` |
 
-Verified here with the stand-in runner (not pytest): 239 distinct tests pass across all non-FastAPI files, and chaos is 9/9.
+Verified here with the stand-in runner (not pytest): 174 distinct tests pass across all non-FastAPI files, and chaos is 9/9. (An earlier figure of 239 double-counted files and is withdrawn.)
 One test fails only because FastAPI is not installed here (`test_production_refuses_to_start_without_a_partner_adapter`).
 
 Reviewed and left unchanged: `complaints.py` (no payer identifiers beyond the case reference), `ratelimit.py` (tested in 2.2),
@@ -41,14 +41,14 @@ Reviewed and left unchanged: `complaints.py` (no payer identifiers beyond the ca
 ```bash
 pip install -r requirements-dev.txt
 PYTHONPATH=. pytest -q                      # all tests, SQLite
-PYTHONPATH=. TEST_POSTGRES_URL=postgresql://... pytest -q   # PostgreSQL 16 variants, if the fixture uses that variable
+PYTHONPATH=. pytest -q                  # PostgreSQL variants run automatically via the embedded pgserver package
 PYTHONPATH=. python scripts/chaos.py        # must report 9/9 scenarios passing
 python scripts/demo.py
 promtool check rules ops/alerts.yml         # needs promtool installed
-docker compose up -d && curl -fsS localhost:8000/api/health   # adjust to the health route in api.py
+docker compose -f docker-compose.yml -f docker-compose.ci.yml up -d --wait && curl -fsS localhost:8000/api/health
 ```
 
-Check the PostgreSQL environment variable name in `tests/conftest.py` before running; the command above is a template.
+Correction (2.6): the PostgreSQL tests use the embedded `pgserver` package, not an environment variable. The earlier template was wrong.
 
 ## 5. Next stage, in order
 
