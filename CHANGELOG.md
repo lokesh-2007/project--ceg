@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.5.0 (in progress): observability and audit hygiene, unreleased
+
+- Prometheus rendering moved to `pivaan/metrics.py`. Now exports `pivaan_compensation_owed_paise` and `pivaan_findings_open`, which were computed but never exported.
+- Alert rules and runbook section 10 are checked against the exported names by tests. Informational metrics are documented in RUNBOOK section 10.
+- Audit payload strings are redacted before storage, so secrets in exception text cannot be written to the permanent audit chain.
+- Tests: `tests/test_observability.py` (8 tests).
+
 ## 2.4.0 (in progress): security hardening, unreleased
 
 - Log redaction for API keys, bearer tokens, secret values, UPI payer addresses and account-like numbers, in messages and tracebacks.
