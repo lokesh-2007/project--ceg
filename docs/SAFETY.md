@@ -129,3 +129,17 @@ idempotency keys, and Postgres work queues. The implementations here are origina
 - **Working-day and holiday rules are not modelled.** Deadlines use calendar days. Confirm with counsel and
   the current RBI text whether any reversal window counts working days only.
 - **No partner adapter yet.** By design, this is the next step.
+
+## Hardening added in 2.4
+
+- **Log redaction.** Every log message and traceback is passed through `logging_setup.redact`. It removes API keys
+  (`pvk_...`), bearer tokens, signature, token and secret values, UPI payer addresses, and long account-like numbers.
+  Redaction is a backstop, not a licence to log those values. Do not log them in the first place.
+- **API key rotation.** `auth.rotate_key` issues a replacement with the same role and scope, then revokes the old key.
+  Keys are checked for format before any database lookup. Log `auth.fingerprint(key)`, never the key.
+- **Partner URL guard (SSRF).** The partner adapter refuses URLs with embedded credentials, cloud metadata hosts,
+  link-local and reserved addresses. Loopback and private addresses are refused unless
+  `PIVAAN_PARTNER_ALLOW_PRIVATE=1`, which production rejects. Hostnames are not resolved by the application; block
+  private DNS answers in egress policy (a deployment control, not verified in code).
+- **Reply size cap.** Partner replies over 64 KB are refused as permanent errors.
+- **Production partner settings.** An https partner URL and a partner API key are both required.

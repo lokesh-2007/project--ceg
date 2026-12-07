@@ -37,6 +37,7 @@ class Settings:
     partner_url: str = ""          # empty means no partner adapter is configured
     partner_api_key: str = ""
     partner_timeout_seconds: float = 5.0
+    partner_allow_private: bool = False   # true only for local stubs; refused in production
 
     @property
     def is_production(self) -> bool:
@@ -67,6 +68,7 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
         partner_url=e.get("PIVAAN_PARTNER_URL", "").strip(),
         partner_api_key=e.get("PIVAAN_PARTNER_API_KEY", ""),
         partner_timeout_seconds=float(e.get("PIVAAN_PARTNER_TIMEOUT_SECONDS", "5")),
+        partner_allow_private=e.get("PIVAAN_PARTNER_ALLOW_PRIVATE", "0") == "1",
         clock=e.get("PIVAAN_CLOCK", "manual" if _flag(e.get("PIVAAN_SIMULATOR", "1")) else "system").lower(),
     )
     validate(settings)
@@ -105,6 +107,10 @@ def validate(s: Settings) -> None:
         problems.append("PIVAAN_CLOCK must be 'system' in production")
     if s.partner_url and not s.partner_url.startswith("https://"):
         problems.append("PIVAAN_PARTNER_URL must use https in production")
+    if s.partner_url and not s.partner_api_key:
+        problems.append("PIVAAN_PARTNER_API_KEY is required in production")
+    if s.partner_allow_private:
+        problems.append("PIVAAN_PARTNER_ALLOW_PRIVATE must be 0 in production")
     if s.token_secret == DEV_SECRET or len(s.token_secret) < MIN_PROD_SECRET_LENGTH:
         problems.append(f"PIVAAN_TOKEN_SECRET must be set and at least {MIN_PROD_SECRET_LENGTH} characters")
     if not s.database_url.startswith(("postgresql://", "postgres://")):

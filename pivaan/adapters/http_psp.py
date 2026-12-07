@@ -21,6 +21,7 @@ Error classification (this is the part that matters for retries)
 from __future__ import annotations
 
 import http.client
+import ipaddress
 import json
 import socket
 import urllib.error
@@ -43,6 +44,37 @@ TRANSIENT_HTTP = {408, 425, 429}
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, *args, **kwargs):  # noqa: D401 - urllib hook
         return None
+
+
+MAX_REPLY_BYTES = 64 * 1024
+# Addresses a partner URL must never point at: cloud metadata and link-local space. Loopback and private
+# ranges are allowed only when the adapter is built with allow_private=True (local stub and tests).
+_METADATA_HOSTS = {"169.254.169.254", "metadata.google.internal", "100.100.100.200"}
+
+
+def check_partner_url(base_url: str, *, allow_private: bool) -> None:
+    """Reject partner URLs that could be used for server-side request forgery.
+
+    Refuses embedded credentials, metadata endpoints, and link-local addresses always. Refuses loopback
+    and private ranges unless allow_private is set. Hostnames are not resolved here; DNS pointing at a
+    private address is a deployment control (egress policy), noted in SAFETY.md.
+    """
+    parsed = urllib.parse.urlparse(base_url)
+    if parsed.username or parsed.password:
+        raise ValueError("partner url must not contain credentials")
+    host = (parsed.hostname or "").lower()
+    if not host:
+        raise ValueError("partner url has no host")
+    if host in _METADATA_HOSTS:
+        raise ValueError("partner url points at a metadata endpoint")
+    try:
+        addr = ipaddress.ip_address(host)
+    except ValueError:
+        return                                  # a hostname; resolution is an egress-policy concern
+    if addr.is_link_local or addr.is_unspecified or addr.is_multicast:
+        raise ValueError("partner url points at a link-local or reserved address")
+    if (addr.is_loopback or addr.is_private) and not allow_private:
+        raise ValueError("partner url points at a loopback or private address")
 
 
 class UnmappableEvent(ValueError):
@@ -72,10 +104,12 @@ def translate_callback(payload: dict[str, Any], status_map: dict[str, str] | Non
 
 class HTTPPartnerAdapter:
     def __init__(self, base_url: str, *, api_key: str = "", timeout: float = 5.0,
-                 status_map: dict[str, str] | None = None, send_simulator_hints: bool = False) -> None:
+                 status_map: dict[str, str] | None = None, send_simulator_hints: bool = False,
+                 allow_private: bool = False) -> None:
         parsed = urllib.parse.urlparse(base_url)
         if parsed.scheme not in ("http", "https") or not parsed.netloc:
             raise ValueError(f"partner url must be http(s)://host[:port], got {base_url!r}")
+        check_partner_url(base_url, allow_private=allow_private)
         self.base_url = base_url.rstrip("/")
         self.api_key = api_key
         self.timeout = timeout
@@ -127,7 +161,9 @@ class HTTPPartnerAdapter:
         req = urllib.request.Request(self.base_url + path, data=data, method=method, headers=headers)
         try:
             with self._opener.open(req, timeout=self.timeout) as resp:
-                raw = resp.read()
+                raw = resp.read(MAX_REPLY_BYTES + 1)
+            if len(raw) > MAX_REPLY_BYTES:
+                raise PermanentPSPError("partner reply exceeds the size limit")
         except urllib.error.HTTPError as exc:
             exc.close()
             if exc.code in TRANSIENT_HTTP or exc.code >= 500:

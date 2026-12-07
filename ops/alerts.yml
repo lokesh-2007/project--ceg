@@ -1,0 +1,57 @@
+# Prometheus alert rules for Pi Vaani. Matches docs/RUNBOOK.md section 10.
+# Source: GET /api/metrics (ops key). Validate with: promtool check rules ops/alerts.yml
+groups:
+  - name: pivaan
+    rules:
+      - alert: PivaanInvariantViolation
+        expr: pivaan_invariant_violations > 0
+        for: 0m
+        labels: {severity: page}
+        annotations:
+          summary: "Pi Vaani invariant violated"
+          runbook: "docs/RUNBOOK.md procedure 6"
+
+      - alert: PivaanPartnerCircuitOpen
+        expr: pivaan_partner_circuit_open == 1
+        for: 5m
+        labels: {severity: page}
+        annotations:
+          summary: "Partner circuit open for more than 5 minutes"
+          runbook: "docs/RUNBOOK.md procedure 5"
+
+      - alert: PivaanUnconfirmedIntents
+        expr: pivaan_intents_unconfirmed > 0
+        for: 15m
+        labels: {severity: ticket}
+        annotations:
+          summary: "Unconfirmed payment intents for more than 15 minutes"
+          runbook: "docs/RUNBOOK.md procedure 4"
+
+      - alert: PivaanAutomationPausedOutsideIncident
+        expr: pivaan_automation_paused == 1
+        for: 30m
+        labels: {severity: ticket}
+        annotations:
+          summary: "Automation paused for 30 minutes; confirm an incident is open or resume"
+
+      - alert: PivaanUnknownPartnerReferences
+        expr: increase(pivaan_webhooks_total{result="unknown_reference"}[15m]) > 0
+        for: 0m
+        labels: {severity: ticket}
+        annotations:
+          summary: "Partner is sending references Pi Vaani does not know"
+
+      # Added in 2.2: events held for review rather than applied (see HANDOFF-2.2.md section 4).
+      - alert: PivaanWebhookConflicts
+        expr: increase(pivaan_webhooks_total{result="conflict"}[1h]) > 0
+        for: 0m
+        labels: {severity: ticket}
+        annotations:
+          summary: "Partner events contradict stored status; review webhook_events"
+
+      - alert: PivaanWebhookOutOfOrder
+        expr: increase(pivaan_webhooks_total{result="out_of_order"}[1h]) > 10
+        for: 0m
+        labels: {severity: ticket}
+        annotations:
+          summary: "Many stale partner events in the last hour; check partner delivery"

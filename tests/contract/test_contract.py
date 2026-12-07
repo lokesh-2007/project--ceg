@@ -16,7 +16,7 @@ def _stub_adapter():
     stub = StubPartner()
     server = stub.serve()
     host, port = server.server_address
-    adapter = HTTPPartnerAdapter(f"http://{host}:{port}", timeout=0.3, send_simulator_hints=True)
+    adapter = HTTPPartnerAdapter(f"http://{host}:{port}", timeout=0.3, send_simulator_hints=True, allow_private=True)
     return adapter, stub, server
 
 

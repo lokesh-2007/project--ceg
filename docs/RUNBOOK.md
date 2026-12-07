@@ -134,6 +134,18 @@ Before any change to decision logic, run `python scripts/chaos.py`. It must repo
 - Lists are paginated. Pass `next_cursor` back as `cursor` to get the next page.
 - A 500 response contains a `request_id`. Give that ID to engineering to find the full log entry.
 
+## 12. Rotating an API key
+
+Run `auth.rotate_key(conn, old_key)` from a trusted shell. The new key is printed once and the old key stops working
+immediately. Hand the new key to the holder over a secure channel, then record the fingerprint (`auth.fingerprint`)
+in the change log. If the old key may have leaked, rotate first and investigate second.
+
+## 13. Reviewing set-aside partner events
+
+Webhook rows with result `conflict` or `out_of_order` were stored and not applied (see WEBHOOKS.md). Review them daily:
+`SELECT event_id, result FROM webhook_events WHERE result IN ('conflict','out_of_order')`. Each conflict means the
+partner's status contradicts ours. Decide whether to escalate to the partner before any manual change.
+
 ## Key numbers
 
 | Setting | Default | Meaning |

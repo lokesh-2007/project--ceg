@@ -10,7 +10,7 @@ from pivaan.psp import PermanentPSPError, TransientPSPError
 def start(stub):
     server = stub.serve()
     host, port = server.server_address
-    return server, HTTPPartnerAdapter(f"http://{host}:{port}", timeout=0.3, send_simulator_hints=True)
+    return server, HTTPPartnerAdapter(f"http://{host}:{port}", timeout=0.3, send_simulator_hints=True, allow_private=True)
 
 
 def test_timeout_is_transient():
@@ -67,7 +67,7 @@ def test_redirect_is_permanent_not_followed():
 
 
 def test_connection_refused_is_transient():
-    a = HTTPPartnerAdapter("http://127.0.0.1:1", timeout=0.5)
+    a = HTTPPartnerAdapter("http://127.0.0.1:1", timeout=0.5, allow_private=True)
     with pytest.raises(TransientPSPError):
         a.get_status("X")
 
@@ -131,7 +131,8 @@ def test_config_rejects_bad_partner_url():
 def test_production_requires_https_partner():
     prod = {"PIVAAN_ENV": "production", "PIVAAN_SIMULATOR": "0", "PIVAAN_TOKEN_SECRET": "x" * 40,
             "PIVAAN_DATABASE_URL": "postgresql://u:p@db/pivaan", "PIVAAN_WEBHOOK_SECRET": "w" * 40,
-            "PIVAAN_CLOCK": "system", "PIVAAN_PARTNER_URL": "http://partner.internal"}
+            "PIVAAN_CLOCK": "system", "PIVAAN_PARTNER_URL": "http://partner.internal",
+            "PIVAAN_PARTNER_API_KEY": "k" * 20}
     with pytest.raises(ConfigError):
         load_settings(prod)
     assert load_settings({**prod, "PIVAAN_PARTNER_URL": "https://partner.example"}).partner_url

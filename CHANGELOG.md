@@ -1,5 +1,15 @@
 # Changelog
 
+## 2.4.0 (in progress): security hardening, unreleased
+
+- Log redaction for API keys, bearer tokens, secret values, UPI payer addresses and account-like numbers, in messages and tracebacks.
+- API key rotation (`auth.rotate_key`), key format check before lookup, and `auth.fingerprint` for safe logging.
+- Partner URL guard against SSRF: credentials, metadata hosts, link-local and reserved addresses always refused; loopback and private refused unless `PIVAAN_PARTNER_ALLOW_PRIVATE=1` (never in production).
+- Partner replies capped at 64 KB.
+- Production now requires `PIVAAN_PARTNER_API_KEY` when a partner URL is set, and refuses the private-address override.
+- Tests: `tests/test_security.py` (31 tests). Updated two adapter tests for the new URL rules.
+- Not in this release: service.py decomposition, api.py validation and error shape, lease fencing and migration safety review. See HANDOFF-2.4.md.
+
 ## 2.2.0 (in progress): engineering track, unreleased
 
 - Rate limiting moved from fixed one-minute windows to a sliding-window counter. Removes the edge burst (A9). Same table, no migration.
