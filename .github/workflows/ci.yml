@@ -1,19 +1,63 @@
 name: ci
 on: [push, pull_request]
+
+permissions:
+  contents: read
+
 jobs:
   test:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.12"
       - run: pip install -r requirements-dev.txt
+      # pgserver bundles PostgreSQL, so the PostgreSQL variants of the tests run here too.
       - run: PYTHONPATH=. pytest -q
+      # Decision logic must pass every chaos scenario (RUNBOOK section 10).
+      - run: PYTHONPATH=. python scripts/chaos.py
       - run: python scripts/demo.py > /dev/null
+
+  alerts:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      # Pinned version. Bump deliberately, not automatically.
+      - run: >
+          docker run --rm -v "$PWD/ops:/ops" --entrypoint promtool
+          prom/prometheus:v2.54.1 check rules /ops/alerts.yml
+
   docker:
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     needs: test
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t pivaan:ci .
+
+  smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    needs: docker
+    env:
+      # Placeholders for the ${...:?} variables in docker-compose.yml. CI only, never real values.
+      POSTGRES_PASSWORD: ci-only-password
+      PIVAAN_TOKEN_SECRET: ci-token-secret-not-for-production-use-000000
+      PIVAAN_WEBHOOK_SECRET: ci-webhook-secret-not-for-production-use-0000
+      PIVAAN_PARTNER_URL: https://partner.ci.invalid
+      PIVAAN_PARTNER_API_KEY: ci-placeholder
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start stack (PostgreSQL 16 + app, development overlay)
+        run: docker compose -f docker-compose.yml -f docker-compose.ci.yml up -d --build --wait --wait-timeout 120
+      - name: Health check
+        run: curl -fsS --retry 5 --retry-connrefused http://localhost:8000/api/health
+      - name: Show logs on failure
+        if: failure()
+        run: docker compose -f docker-compose.yml -f docker-compose.ci.yml logs --no-color
+      - name: Stop stack
+        if: always()
+        run: docker compose -f docker-compose.yml -f docker-compose.ci.yml down -v
