@@ -26,6 +26,10 @@ services:
       PIVAAN_SIMULATOR: "0"
       PIVAAN_TOKEN_SECRET: ${PIVAAN_TOKEN_SECRET:?set PIVAAN_TOKEN_SECRET (32+ chars)}
       PIVAAN_DATABASE_URL: postgresql://pivaan:${POSTGRES_PASSWORD}@db:5432/pivaan
+      PIVAAN_WEBHOOK_SECRET: ${PIVAAN_WEBHOOK_SECRET:?set PIVAAN_WEBHOOK_SECRET (32+ chars)}
+      # Fails closed until a partner is named (HANDOFF-NEXT.md B1). Use docker-compose.ci.yml for smoke tests.
+      PIVAAN_PARTNER_URL: ${PIVAAN_PARTNER_URL:?set PIVAAN_PARTNER_URL to the https partner endpoint}
+      PIVAAN_PARTNER_API_KEY: ${PIVAAN_PARTNER_API_KEY:?set PIVAAN_PARTNER_API_KEY}
       PIVAAN_SWEEP_SECONDS: "30"
       PIVAAN_LOG_LEVEL: INFO
     restart: unless-stopped
