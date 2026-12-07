@@ -143,3 +143,9 @@ idempotency keys, and Postgres work queues. The implementations here are origina
   private DNS answers in egress policy (a deployment control, not verified in code).
 - **Reply size cap.** Partner replies over 64 KB are refused as permanent errors.
 - **Production partner settings.** An https partner URL and a partner API key are both required.
+
+## Audit payloads (2.5)
+
+Audit rows are permanent and hash-chained, so they are scrubbed before they are written. Every string value passes
+through the same redaction as logs. Numbers and booleans are unchanged. The trade-off: a 9 to 18 digit number inside a
+string is redacted, so identifiers that look like account numbers should not be stored as bare digit strings.
