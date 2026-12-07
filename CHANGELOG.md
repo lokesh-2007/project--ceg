@@ -1,11 +1,20 @@
 # Changelog
 
+## 2.6.0 (in progress): CI health, fail-closed deployment, unreleased
+
+- CI now runs `scripts/chaos.py`, checks alert rules with pinned `promtool`, and smoke-tests the compose stack against `/api/health`.
+- Every CI job has a timeout. Workflow permissions reduced to `contents: read`.
+- `docker-compose.yml` now requires the webhook secret, partner URL and partner API key, so it fails closed. Before this it would refuse to start on `docker compose up`.
+- `docker-compose.ci.yml`: development overlay for smoke tests only.
+- Tests: `tests/test_ci.py` (9 tests) enforces these properties.
+- Corrected HANDOFF-2.5: PostgreSQL tests use embedded `pgserver`, not an environment variable.
+
 ## 2.5.0 (in progress): observability and audit hygiene, unreleased
 
 - Prometheus rendering moved to `pivaan/metrics.py`. Now exports `pivaan_compensation_owed_paise` and `pivaan_findings_open`, which were computed but never exported.
 - Alert rules and runbook section 10 are checked against the exported names by tests. Informational metrics are documented in RUNBOOK section 10.
 - Audit payload strings are redacted before storage, so secrets in exception text cannot be written to the permanent audit chain.
-- Tests: `tests/test_observability.py` (8 tests).
+- Tests: `tests/test_observability.py` (8 tests). Earlier totals in this changelog and in HANDOFF-2.4 and 2.5 double-counted some files; the distinct count at 2.6 is 174 passing (non-FastAPI) with one FastAPI-only test not run here.
 
 ## 2.4.0 (in progress): security hardening, unreleased
 
