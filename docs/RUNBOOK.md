@@ -124,6 +124,13 @@ Scrape `GET /api/metrics` with an ops key. Alert on:
 - `pivaan_automation_paused == 1` outside an incident (someone forgot to resume),
 - a rising `pivaan_webhooks_total{result="unknown_reference"}` (partner sending references we do not know).
 
+Informational metrics, for dashboards and not for paging:
+- `pivaan_cases{state}` and `pivaan_cases_open`: case load by state. A growing `STUCK` or `OVERDUE` count is a
+  signal to check the partner and the sweep schedule, not a page by itself.
+- `pivaan_compensation_owed_paise`: compensation owed to merchants and customers, not yet paid. Review weekly.
+- `pivaan_findings_open`: reconciliation findings awaiting a human (see procedure for findings).
+- `pivaan_webhooks_total{result}`: all partner events by outcome. `conflict` and `out_of_order` are alerted above.
+
 Before any change to decision logic, run `python scripts/chaos.py`. It must report every scenario as passing.
 
 ## 11. API limits
