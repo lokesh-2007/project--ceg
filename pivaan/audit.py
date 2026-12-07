@@ -12,6 +12,8 @@ import json
 import sqlite3
 from typing import Any
 
+from .logging_setup import redact
+
 GENESIS = "0" * 64
 
 
@@ -19,8 +21,23 @@ def _digest(prev_hash: str, payload: str) -> str:
     return hashlib.sha256(f"{prev_hash}|{payload}".encode("utf-8")).hexdigest()
 
 
+def _scrub(value: Any) -> Any:
+    """Redact secrets and payer identifiers from every string in the payload before it is stored.
+
+    Audit rows are permanent and hash-chained, so a secret written here can never be removed. Numbers and
+    booleans are untouched, so amounts and counts keep their exact values.
+    """
+    if isinstance(value, str):
+        return redact(value)
+    if isinstance(value, dict):
+        return {k: _scrub(v) for k, v in value.items()}
+    if isinstance(value, (list, tuple)):
+        return [_scrub(v) for v in value]
+    return value
+
+
 def append(conn: sqlite3.Connection, event_type: str, data: dict[str, Any], at: str) -> str:
-    payload = json.dumps({"type": event_type, "at": at, "data": data},
+    payload = json.dumps({"type": event_type, "at": at, "data": _scrub(data)},
                          sort_keys=True, separators=(",", ":"), default=str)
     row = conn.execute("SELECT hash FROM audit ORDER BY seq DESC LIMIT 1").fetchone()
     prev = row["hash"] if row else GENESIS
