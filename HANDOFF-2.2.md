@@ -8,7 +8,7 @@ and how, and what the next stage must do. Nothing here has been released.
 | Item | State |
 |---|---|
 | A9 sliding-window rate limit | Done in code, 8 new tests pass on SQLite. Old implementation fails the new tests. |
-| Webhook ordering guard (money path) | Done in code, 18 tests pass on SQLite. Old implementation fails the behaviour tests. Chaos 8/8 pass. |
+| Webhook ordering guard (money path) | Done in code, 18 tests pass on SQLite. Old implementation fails the behaviour tests. Chaos 9/9 pass. |
 | A1 contract tests | Done for SimulatedPSP and stub-backed HTTP adapter (`tests/contract/`). Sandbox run pending B1. |
 | A2 stub partner server | Done (`pivaan/adapters/stub_partner.py`) with fault switches. Adapter tests pass against it. |
 | HTTP partner adapter | Wired into config and `create_app` (set `PIVAAN_PARTNER_URL`). Production requires https. |
@@ -84,8 +84,8 @@ Remaining work, in order:
    Fix anything the stand-in runner could not reach. Do not merge until green.
 2. Run the contract suite against the partner sandbox once B1 gives credentials. Record each deviation as a
    mapping in the adapter.
-3. Stub-backed HTTP tests need the FastAPI test environment too only for `create_app`. Add one end-to-end test
-   that creates the app with `PIVAAN_PARTNER_URL` pointing at the stub and runs a full payment through it.
+3. Add one end-to-end test that creates the app with `PIVAAN_PARTNER_URL` pointing at the stub and runs a
+   full payment through it. This needs FastAPI, so it can only run in the full CI environment.
 4. A3: Docker build and compose smoke test in CI against PostgreSQL.
 5. Then A7, A8, A10, A4, A5, A6, in the order of `HANDOFF-NEXT.md` section 6.
 8. Track B items (B1 to B7) are blocking for pilot and staging. Owners must reply with dates. If B1 is not
