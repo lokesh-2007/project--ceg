@@ -314,19 +314,9 @@ def create_app(settings: Settings | None = None, *, db_path: str | None = None, 
     @app.get("/api/metrics", include_in_schema=False)
     def metrics(p: auth.Principal = Depends(ops_only)):
         """Prometheus text format for scraping. Ops keys only."""
-        m = service.metrics()
-        lines = ["# TYPE pivaan_cases gauge"]
-        for state, n in sorted(m["cases_by_state"].items()):
-            lines.append(f'pivaan_cases{{state="{state}"}} {n}')
-        lines.append(f"pivaan_cases_open {m['cases_open']}")
-        lines.append(f"pivaan_intents_unconfirmed {m['intents_unconfirmed']}")
-        for result, n in sorted(m["webhooks_by_result"].items()):
-            lines.append(f'pivaan_webhooks_total{{result="{result}"}} {n}')
-        lines.append(f"pivaan_automation_paused {m['automation_paused']}")
-        lines.append(f"pivaan_invariant_violations {m['invariant_violations']}")
-        lines.append(f"pivaan_partner_circuit_open {m['circuit_open']}")
         from fastapi.responses import PlainTextResponse
-        return PlainTextResponse("\n".join(lines) + "\n")
+        from . import metrics as prom
+        return PlainTextResponse(prom.render(service.metrics()))
 
     @app.get("/api/intents/stale")
     def stale_intents(p: auth.Principal = Depends(ops_only)):
