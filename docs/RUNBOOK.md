@@ -164,3 +164,18 @@ partner's status contradicts ours. Decide whether to escalate to the partner bef
 | Breaker reset | 30 s | Cooldown before one probe is allowed |
 | Daily reversal cap | 50 per merchant | Automatic reversals beyond this need approval |
 | Resume request expiry | 1 hour | Time a resume request stays valid |
+
+## 14. Deploying the stack
+
+`docker-compose.yml` is production-shaped and fails closed. It refuses to start unless these are set in the environment:
+`POSTGRES_PASSWORD`, `PIVAAN_TOKEN_SECRET` (32+ characters), `PIVAAN_WEBHOOK_SECRET` (32+ characters),
+`PIVAAN_PARTNER_URL` (https) and `PIVAAN_PARTNER_API_KEY`. Until a partner is named (HANDOFF-NEXT.md B1), the stack
+cannot start in production, which is intended.
+
+For a smoke test without a partner, use the development overlay. It is for CI and local checks only:
+
+    docker compose -f docker-compose.yml -f docker-compose.ci.yml up -d --build --wait
+    curl -fsS http://localhost:8000/api/health
+    docker compose -f docker-compose.yml -f docker-compose.ci.yml down -v
+
+CI runs this as the `smoke` job, with placeholder values in the environment.
