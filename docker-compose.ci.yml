@@ -1,0 +1,11 @@
+# Overlay for CI smoke tests ONLY. Development mode with the simulator, no partner needed.
+# Never use this file in production.
+# Usage (CI exports placeholder values for the ${...:?} variables in docker-compose.yml first):
+#   docker compose -f docker-compose.yml -f docker-compose.ci.yml up -d --build --wait
+services:
+  pivaan:
+    environment:
+      PIVAAN_ENV: development
+      PIVAAN_SIMULATOR: "1"
+      PIVAAN_PARTNER_URL: ""
+      PIVAAN_PARTNER_API_KEY: ""
