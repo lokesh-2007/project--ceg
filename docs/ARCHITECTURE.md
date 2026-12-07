@@ -116,3 +116,10 @@ The design draws on ideas from public projects. The code here is original.
 - Decline-location taxonomy and webhook-plus-polling (payhub, Apache 2.0).
 - Chaos scenarios for stuck payments (carbon-layer, Apache 2.0).
 - Settlement matching (settleflow, MIT).
+
+## Modules added or changed in 2.5
+
+- `pivaan/metrics.py`: pure Prometheus text rendering. `api.py` only calls `render(service.metrics())`. Exported names
+  are listed in `EXPORTED_NAMES` and checked against `ops/alerts.yml` and RUNBOOK section 10 by `tests/test_observability.py`.
+- `pivaan/audit.py`: every string in an audit payload is redacted before storage (see SAFETY.md). Verification still
+  covers the stored payload, so the chain stays valid.
