@@ -123,3 +123,9 @@ The design draws on ideas from public projects. The code here is original.
   are listed in `EXPORTED_NAMES` and checked against `ops/alerts.yml` and RUNBOOK section 10 by `tests/test_observability.py`.
 - `pivaan/audit.py`: every string in an audit payload is redacted before storage (see SAFETY.md). Verification still
   covers the stored payload, so the chain stays valid.
+
+## Action gating (2.8)
+
+`service.tick` builds a proposal from `decision.recommend`, then holds it with a WAIT if a reversal is in flight.
+Only after that does `decision.evaluate` run its gates. `service.py` is still large. The next split is to move the
+in-flight check and `_reversal_in_flight` into `decision.py` or a new `actions.py`, once the full gate is green.
