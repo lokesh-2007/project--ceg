@@ -35,11 +35,13 @@ def render(m: dict[str, Any]) -> str:
     # Added in 2.5: computed by service.metrics() since 2.1 but never exported.
     family("pivaan_compensation_owed_paise", "gauge", [("", m["compensation_owed_paise"])])
     family("pivaan_findings_open", "gauge", [("", m["findings_open"])])
+    # Added in 2.8: reversals accepted by the partner but not yet confirmed. Held, never re-requested.
+    family("pivaan_reversals_in_flight", "gauge", [("", m["reversals_in_flight"])])
     return "\n".join(lines) + "\n"
 
 
 EXPORTED_NAMES = frozenset({
     "pivaan_cases", "pivaan_cases_open", "pivaan_intents_unconfirmed", "pivaan_webhooks_total",
     "pivaan_automation_paused", "pivaan_invariant_violations", "pivaan_partner_circuit_open",
-    "pivaan_compensation_owed_paise", "pivaan_findings_open",
+    "pivaan_compensation_owed_paise", "pivaan_findings_open", "pivaan_reversals_in_flight",
 })
