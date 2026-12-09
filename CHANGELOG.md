@@ -1,5 +1,11 @@
 # Changelog
 
+## 2.10.0 (in progress): audit anchoring, unreleased
+
+- `pivaan/audit_anchor.py`: publish signed chain anchors to an append-only file outside the database; check them against the live chain. Detects full rewrites the chain alone misses. Refuses to anchor a broken chain.
+- `scripts/audit_anchor.py publish|check` for scheduled use. RUNBOOK section 16.
+- Tests: `tests/test_audit_anchor.py` (7 tests, including the full-rewrite attack, which the anchor catches and the chain does not).
+
 ## 2.9.0 (in progress): action gates, audit head signing, unreleased
 
 - Reversals accepted by a partner but unconfirmed (PENDING) are never re-requested, and no escalation is filed for their payments. Prevents a double refund if a partner does not honour idempotency keys. Tests: `tests/test_action_gates.py` (4 tests, one verified by mutation).
