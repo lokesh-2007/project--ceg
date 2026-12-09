@@ -108,3 +108,4 @@ def test_unexpected_errors_return_no_internal_detail(tmp_path, monkeypatch):
     assert r.status_code == 500
     assert "hunter2" not in r.text and "RuntimeError" not in r.text
     assert r.json()["error"] == "internal error" and r.json()["request_id"]
+
