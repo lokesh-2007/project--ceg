@@ -61,3 +61,18 @@ def verify(conn: sqlite3.Connection) -> dict[str, Any]:
 def anchor_head(conn: sqlite3.Connection) -> str:
     """Return the current head hash. Publish it somewhere independent on a schedule."""
     return verify(conn).get("head", GENESIS)
+
+
+def sign_head(secret: str, head: str) -> str:
+    """HMAC over the chain head, keyed with a secret the database does not hold.
+
+    The chain alone cannot detect someone who rewrites every row and recomputes every hash. A head
+    signature taken earlier and stored outside the database can. Keep `secret` out of the database.
+    """
+    import hmac as _hmac
+    return _hmac.new(secret.encode("utf-8"), f"audit-head|{head}".encode("utf-8"), hashlib.sha256).hexdigest()
+
+
+def verify_head(secret: str, head: str, signature: str) -> bool:
+    import hmac as _hmac
+    return _hmac.compare_digest(sign_head(secret, head), signature or "")
