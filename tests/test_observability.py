@@ -10,7 +10,7 @@ from tests.conftest import make_payment
 ROOT = Path(__file__).resolve().parent.parent
 SAMPLE = {"cases_by_state": {"PENDING": 2, "CLOSED": 1}, "cases_open": 2, "intents_unconfirmed": 0,
           "webhooks_by_result": {"applied": 3, "conflict": 1}, "automation_paused": 0,
-          "invariant_violations": 0, "circuit_open": 0, "compensation_owed_paise": 500, "findings_open": 1}
+          "invariant_violations": 0, "circuit_open": 0, "compensation_owed_paise": 500, "findings_open": 1, "reversals_in_flight": 0}
 SAMPLE_LINE = re.compile(r'^[a-z_]+(\{[a-z_]+="[^"\n]*"\})? -?[0-9]+(\.[0-9]+)?$')
 
 
