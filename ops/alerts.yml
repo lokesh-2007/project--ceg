@@ -55,3 +55,12 @@ groups:
         labels: {severity: ticket}
         annotations:
           summary: "Many stale partner events in the last hour; check partner delivery"
+
+      # Added in 2.8: a reversal the partner accepted but never confirmed holds its case. Investigate, do not wait.
+      - alert: PivaanReversalStuckInFlight
+        expr: pivaan_reversals_in_flight > 0
+        for: 2h
+        labels: {severity: ticket}
+        annotations:
+          summary: "Reversal accepted by partner but unconfirmed for 2 hours; its case is held"
+          runbook: "docs/RUNBOOK.md section 15"
