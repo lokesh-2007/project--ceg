@@ -149,3 +149,22 @@ idempotency keys, and Postgres work queues. The implementations here are origina
 Audit rows are permanent and hash-chained, so they are scrubbed before they are written. Every string value passes
 through the same redaction as logs. Numbers and booleans are unchanged. The trade-off: a 9 to 18 digit number inside a
 string is redacted, so identifiers that look like account numbers should not be stored as bare digit strings.
+
+## Action gates and in-flight reversals (2.8)
+
+Before any reversal or escalation is issued, the tick checks four things, in this order:
+1. The partner's current status, polled or taken from a signed terminal webhook. A terminal webhook is final.
+2. Whether a reversal is already in flight (action row PENDING). If it is, the case waits: no second reversal request,
+   no escalation. This prevents a double refund when a partner does not honour idempotency keys.
+3. The decision gates in `decision.py`: actor authority, confidence floor, timing, amount ceiling, kill switch, velocity
+   and merchant caps. Any failed gate holds the action for approval.
+4. The idempotency key for the action (`ACTION_KEYS`), so a completed action is never repeated.
+
+Trade-off: an in-flight reversal that the partner never confirms holds its case until ops resolve it. The alert
+`PivaanReversalStuckInFlight` and RUNBOOK section 15 cover this.
+
+## Audit integrity (2.8)
+
+The hash chain detects an edited row. It does not detect a full rewrite with recomputed hashes. To catch that, publish
+`audit.sign_head(secret, head)` outside the database on a schedule, with the secret held outside the database too.
+`audit.verify_head` then checks any later head against the published signature. Test: `tests/test_audit_integrity.py`.
