@@ -191,3 +191,16 @@ confirmation, which arrives through the status poll on each tick or a signed web
 To investigate: list the PENDING REVERSAL rows, check the partner's dashboard for each psp_ref, and confirm whether the
 reversal was processed. If the partner confirms, the next tick closes the case. If the partner says it failed, raise it
 with the partner and do not retry from Pi Vaani without their written confirmation.
+
+## 16. Audit anchoring (daily)
+
+Run `scripts/audit_anchor.py publish <anchors-file>` once a day from a host other than the database host, with
+`PIVAAN_AUDIT_ANCHOR_SECRET` (32+ characters, held outside the database). Then copy the anchors file to write-once storage
+that the database administrator cannot modify.
+
+Run `scripts/audit_anchor.py check <anchors-file>` on the same schedule. Exit code 1 means the chain or an earlier anchor no
+longer matches. Treat that as a security incident: preserve both the database and the anchors file, and do not repair the
+chain in place.
+
+Rotating the anchor secret: publish a final anchor with the old secret, record the switch in the change log, then start
+publishing with the new secret. Keep the old secret to verify old anchors.
