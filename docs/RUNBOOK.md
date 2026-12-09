@@ -179,3 +179,15 @@ For a smoke test without a partner, use the development overlay. It is for CI an
     docker compose -f docker-compose.yml -f docker-compose.ci.yml down -v
 
 CI runs this as the `smoke` job, with placeholder values in the environment.
+
+## 15. Reversals in flight
+
+When the partner accepts a reversal but does not confirm it, the action is recorded as PENDING. Pi Vaani does not
+request that reversal again, and does not file an escalation for that payment. The case waits for the partner's
+confirmation, which arrives through the status poll on each tick or a signed webhook.
+
+`pivaan_reversals_in_flight` counts these. The alert `PivaanReversalStuckInFlight` fires after 2 hours.
+
+To investigate: list the PENDING REVERSAL rows, check the partner's dashboard for each psp_ref, and confirm whether the
+reversal was processed. If the partner confirms, the next tick closes the case. If the partner says it failed, raise it
+with the partner and do not retry from Pi Vaani without their written confirmation.
