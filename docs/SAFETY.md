@@ -168,3 +168,7 @@ Trade-off: an in-flight reversal that the partner never confirms holds its case 
 The hash chain detects an edited row. It does not detect a full rewrite with recomputed hashes. To catch that, publish
 `audit.sign_head(secret, head)` outside the database on a schedule, with the secret held outside the database too.
 `audit.verify_head` then checks any later head against the published signature. Test: `tests/test_audit_integrity.py`.
+
+2.10 makes this operational: `pivaan/audit_anchor.py` publishes signed anchors (row count, head hash, HMAC) to an append-only
+file, and `check` verifies every anchor against the live chain. A full rewrite changes the anchored row's hash, so it fails the
+check. Run daily per RUNBOOK section 16. The protection is only active once that job runs and the anchors file is stored off-host.
