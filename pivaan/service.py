@@ -28,7 +28,7 @@ from .errors import Conflict, Forbidden, InvalidTransition, NotFound, PivaanErro
 from .complaints import render_complaint
 from .customer import customer_message
 from .db import tx
-from .decision import DecisionContext, Verdict, evaluate, recommend
+from .decision import DecisionContext, Proposal, Verdict, evaluate, recommend
 from .psp import PSPAdapter, PSPError
 from .resilience import CircuitBreaker, PSPGateway
 from .rules import (RETAP_WINDOW_SECONDS, RISK_WINDOW_SECONDS, STUCK_AFTER_SECONDS,
@@ -301,6 +301,10 @@ class PivaanService:
         deadline = _parse(case["deadline_at"])
         past_deadline = now > deadline
         proposal = recommend(state, status, past_deadline, self._attempts(case_id))
+        if proposal.action in ("REQUEST_REVERSAL", "ESCALATE") and self._reversal_in_flight(case_id):
+            # A reversal is already with the partner. Asking again, or filing a complaint about a
+            # payment being reversed, could move money twice. Hold until the partner confirms.
+            proposal = Proposal("WAIT", 1.0, ("reversal already in flight; not re-requesting",))
         if proposal.action in ACTION_KEYS and self._action_done(case_id, proposal.action):
             proposal = recommend(S.CLOSED, status, past_deadline, 0)
 
@@ -519,6 +523,12 @@ class PivaanService:
                                 (ACTION_KEYS["REQUEST_REVERSAL"].format(case_id),)).fetchone()
         return row["attempts"] if row else 0
 
+    def _reversal_in_flight(self, case_id: str) -> bool:
+        """True while the partner has accepted a reversal but not yet confirmed it (action row PENDING)."""
+        row = self.conn.execute("SELECT status FROM actions WHERE key=?",
+                                (ACTION_KEYS["REQUEST_REVERSAL"].format(case_id),)).fetchone()
+        return bool(row and row["status"] == "PENDING")
+
     def _action_done(self, case_id: str, action: str) -> bool:
         row = self.conn.execute("SELECT status FROM actions WHERE key=?",
                                 (ACTION_KEYS[action].format(case_id),)).fetchone()
@@ -683,6 +693,8 @@ class PivaanService:
             "compensation_owed_paise": self.conn.execute(
                 "SELECT COALESCE(SUM(amount_paise),0) AS n FROM compensation_entries WHERE status='OWED'"
             ).fetchone()["n"],
+            "reversals_in_flight": self.conn.execute(
+                "SELECT COUNT(*) AS n FROM actions WHERE type='REVERSAL' AND status='PENDING'").fetchone()["n"],
             "findings_open": self.conn.execute(
                 "SELECT COUNT(*) AS n FROM reconciliation_findings WHERE status='OPEN'").fetchone()["n"],
         }
