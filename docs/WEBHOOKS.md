@@ -54,3 +54,8 @@ Every event passes, in order: signature match (constant time), timestamp within 
 (replay window), schema and status validation, event_id deduplication, then the transition guard. Replayed
 old events fail the timestamp check. A changed body or timestamp fails the signature. Tests:
 `tests/test_security.py`.
+
+## Reversals and webhooks (2.8)
+
+A `REVERSED` event arriving while a reversal is in flight completes the case through the normal sync. A `FAILED` event
+while a reversal is in flight does not trigger a new reversal request; the case waits for ops (RUNBOOK section 15).
