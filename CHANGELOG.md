@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.9.0 (in progress): action gates, audit head signing, unreleased
+
+- Reversals accepted by a partner but unconfirmed (PENDING) are never re-requested, and no escalation is filed for their payments. Prevents a double refund if a partner does not honour idempotency keys. Tests: `tests/test_action_gates.py` (4 tests, one verified by mutation).
+- New metric `pivaan_reversals_in_flight` and alert `PivaanReversalStuckInFlight` (2 hours). RUNBOOK section 15.
+- Audit head signing: `audit.sign_head` and `audit.verify_head` (HMAC over the chain head, secret held outside the database). Detects a full chain rewrite that the chain alone cannot. Tests: `tests/test_audit_integrity.py` (5 tests).
+- Test totals: 183 distinct non-FastAPI tests pass, plus one FastAPI-only test not run here. `test_hardening.py` was not changed (it imports FastAPI and cannot run in this sandbox).
+
 ## 2.6.0 (in progress): CI health, fail-closed deployment, unreleased
 
 - CI now runs `scripts/chaos.py`, checks alert rules with pinned `promtool`, and smoke-tests the compose stack against `/api/health`.
