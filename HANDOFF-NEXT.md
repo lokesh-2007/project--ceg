@@ -1,4 +1,4 @@
-# Pi Vaani: Handoff for Version 2.2.0 (see HANDOFF-2.2.md for current progress)
+# Pi Vaani: Handoff for Version 2.2.0
 
 Prepared against baseline 2.1.0. Read `HANDOFF.md` first for the current system. This file covers what the
 next version must deliver, how to know it is done, and what must be decided before work starts.
@@ -113,3 +113,21 @@ reference for the contract. Do not skip contract tests to hit a date.
 | Incoming engineering lead | | |
 | Compliance owner | | |
 | Business owner (partner) | | |
+
+## 10. Progress log
+
+| ID | Status at 2.2.0-alpha | Notes |
+|---|---|---|
+| A1 | Done | `tests/contract/`. Runs against SimulatedPSP and StubPartnerAdapter. A real adapter adds one line. |
+| A2 | Done (stub) | `pivaan/adapters/stub_partner.py`, scripted faults, fault tests in `tests/test_partner_faults.py`. |
+| A3 | Written, **not verified** | Docker build and compose smoke job in CI. First CI run must be checked by a person. |
+| A4 | Not started | Ops console. Separate project per the recommendation in section 8. |
+| A5 | Not started | Merchant view. Depends on A4 decision. |
+| A6 | Not started | Prometheus alert rules. Next in phase 3. |
+| A7 | Done | `pivaan/thresholds.py` and generated `docs/THRESHOLDS.md`. Owners need confirming. |
+| A8 | Done | `GET /api/reports/stale-intents.csv`. Scheduling the export is an ops task. |
+| A9 | Done | Sliding-window limiter. Full recovery takes two windows, documented. |
+| A10 | Not started | Migration 7 downgrade notes. Phase 3. |
+| B1 to B7 | Owners not confirmed in this repo | Track in the business plan, not in code. |
+
+Test status at this point: 184 tests and 8 chaos scenarios pass locally.
