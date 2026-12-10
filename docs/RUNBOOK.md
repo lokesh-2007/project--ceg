@@ -124,13 +124,6 @@ Scrape `GET /api/metrics` with an ops key. Alert on:
 - `pivaan_automation_paused == 1` outside an incident (someone forgot to resume),
 - a rising `pivaan_webhooks_total{result="unknown_reference"}` (partner sending references we do not know).
 
-Informational metrics, for dashboards and not for paging:
-- `pivaan_cases{state}` and `pivaan_cases_open`: case load by state. A growing `STUCK` or `OVERDUE` count is a
-  signal to check the partner and the sweep schedule, not a page by itself.
-- `pivaan_compensation_owed_paise`: compensation owed to merchants and customers, not yet paid. Review weekly.
-- `pivaan_findings_open`: reconciliation findings awaiting a human (see procedure for findings).
-- `pivaan_webhooks_total{result}`: all partner events by outcome. `conflict` and `out_of_order` are alerted above.
-
 Before any change to decision logic, run `python scripts/chaos.py`. It must report every scenario as passing.
 
 ## 11. API limits
@@ -140,18 +133,6 @@ Before any change to decision logic, run `python scripts/chaos.py`. It must repo
   `PIVAAN_RATE_LIMIT_PER_MINUTE` deliberately.
 - Lists are paginated. Pass `next_cursor` back as `cursor` to get the next page.
 - A 500 response contains a `request_id`. Give that ID to engineering to find the full log entry.
-
-## 12. Rotating an API key
-
-Run `auth.rotate_key(conn, old_key)` from a trusted shell. The new key is printed once and the old key stops working
-immediately. Hand the new key to the holder over a secure channel, then record the fingerprint (`auth.fingerprint`)
-in the change log. If the old key may have leaked, rotate first and investigate second.
-
-## 13. Reviewing set-aside partner events
-
-Webhook rows with result `conflict` or `out_of_order` were stored and not applied (see WEBHOOKS.md). Review them daily:
-`SELECT event_id, result FROM webhook_events WHERE result IN ('conflict','out_of_order')`. Each conflict means the
-partner's status contradicts ours. Decide whether to escalate to the partner before any manual change.
 
 ## Key numbers
 
@@ -164,43 +145,3 @@ partner's status contradicts ours. Decide whether to escalate to the partner bef
 | Breaker reset | 30 s | Cooldown before one probe is allowed |
 | Daily reversal cap | 50 per merchant | Automatic reversals beyond this need approval |
 | Resume request expiry | 1 hour | Time a resume request stays valid |
-
-## 14. Deploying the stack
-
-`docker-compose.yml` is production-shaped and fails closed. It refuses to start unless these are set in the environment:
-`POSTGRES_PASSWORD`, `PIVAAN_TOKEN_SECRET` (32+ characters), `PIVAAN_WEBHOOK_SECRET` (32+ characters),
-`PIVAAN_PARTNER_URL` (https) and `PIVAAN_PARTNER_API_KEY`. Until a partner is named (HANDOFF-NEXT.md B1), the stack
-cannot start in production, which is intended.
-
-For a smoke test without a partner, use the development overlay. It is for CI and local checks only:
-
-    docker compose -f docker-compose.yml -f docker-compose.ci.yml up -d --build --wait
-    curl -fsS http://localhost:8000/api/health
-    docker compose -f docker-compose.yml -f docker-compose.ci.yml down -v
-
-CI runs this as the `smoke` job, with placeholder values in the environment.
-
-## 15. Reversals in flight
-
-When the partner accepts a reversal but does not confirm it, the action is recorded as PENDING. Pi Vaani does not
-request that reversal again, and does not file an escalation for that payment. The case waits for the partner's
-confirmation, which arrives through the status poll on each tick or a signed webhook.
-
-`pivaan_reversals_in_flight` counts these. The alert `PivaanReversalStuckInFlight` fires after 2 hours.
-
-To investigate: list the PENDING REVERSAL rows, check the partner's dashboard for each psp_ref, and confirm whether the
-reversal was processed. If the partner confirms, the next tick closes the case. If the partner says it failed, raise it
-with the partner and do not retry from Pi Vaani without their written confirmation.
-
-## 16. Audit anchoring (daily)
-
-Run `scripts/audit_anchor.py publish <anchors-file>` once a day from a host other than the database host, with
-`PIVAAN_AUDIT_ANCHOR_SECRET` (32+ characters, held outside the database). Then copy the anchors file to write-once storage
-that the database administrator cannot modify.
-
-Run `scripts/audit_anchor.py check <anchors-file>` on the same schedule. Exit code 1 means the chain or an earlier anchor no
-longer matches. Treat that as a security incident: preserve both the database and the anchors file, and do not repair the
-chain in place.
-
-Rotating the anchor secret: publish a final anchor with the old secret, record the switch in the change log, then start
-publishing with the new secret. Keep the old secret to verify old anchors.
