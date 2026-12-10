@@ -34,10 +34,6 @@ class Settings:
     retention_days: int = 365      # payer tokens on closed cases are redacted after this
     rate_limit_per_minute: int = 120
     max_body_bytes: int = 65_536
-    partner_url: str = ""          # empty means no partner adapter is configured
-    partner_api_key: str = ""
-    partner_timeout_seconds: float = 5.0
-    partner_allow_private: bool = False   # true only for local stubs; refused in production
 
     @property
     def is_production(self) -> bool:
@@ -65,10 +61,6 @@ def load_settings(environ: Mapping[str, str] | None = None) -> Settings:
         log_level=e.get("PIVAAN_LOG_LEVEL", "INFO").upper(),
         retention_days=int(e.get("PIVAAN_RETENTION_DAYS", "365")),
         rate_limit_per_minute=int(e.get("PIVAAN_RATE_LIMIT_PER_MINUTE", "120")),
-        partner_url=e.get("PIVAAN_PARTNER_URL", "").strip(),
-        partner_api_key=e.get("PIVAAN_PARTNER_API_KEY", ""),
-        partner_timeout_seconds=float(e.get("PIVAAN_PARTNER_TIMEOUT_SECONDS", "5")),
-        partner_allow_private=e.get("PIVAAN_PARTNER_ALLOW_PRIVATE", "0") == "1",
         clock=e.get("PIVAAN_CLOCK", "manual" if _flag(e.get("PIVAAN_SIMULATOR", "1")) else "system").lower(),
     )
     validate(settings)
@@ -86,11 +78,6 @@ def validate(s: Settings) -> None:
         raise ConfigError("PIVAAN_CLOCK must be 'system' or 'manual'")
     if s.breaker_failures < 1 or s.breaker_reset_seconds < 0:
         raise ConfigError("breaker failures must be >= 1 and reset seconds >= 0")
-    if s.partner_url:
-        if not s.partner_url.startswith(("http://", "https://")):
-            raise ConfigError("PIVAAN_PARTNER_URL must start with http:// or https://")
-        if not (0 < s.partner_timeout_seconds <= 60):
-            raise ConfigError("PIVAAN_PARTNER_TIMEOUT_SECONDS must be between 0 and 60")
     if s.merchant_reversal_cap <= 0:
         raise ConfigError("merchant reversal cap must be positive")
     if s.sweep_seconds < 0 or s.stuck_after_seconds <= 0:
@@ -105,12 +92,6 @@ def validate(s: Settings) -> None:
         problems.append("PIVAAN_SIMULATOR must be 0 in production")
     if s.clock != "system":
         problems.append("PIVAAN_CLOCK must be 'system' in production")
-    if s.partner_url and not s.partner_url.startswith("https://"):
-        problems.append("PIVAAN_PARTNER_URL must use https in production")
-    if s.partner_url and not s.partner_api_key:
-        problems.append("PIVAAN_PARTNER_API_KEY is required in production")
-    if s.partner_allow_private:
-        problems.append("PIVAAN_PARTNER_ALLOW_PRIVATE must be 0 in production")
     if s.token_secret == DEV_SECRET or len(s.token_secret) < MIN_PROD_SECRET_LENGTH:
         problems.append(f"PIVAAN_TOKEN_SECRET must be set and at least {MIN_PROD_SECRET_LENGTH} characters")
     if not s.database_url.startswith(("postgresql://", "postgres://")):
