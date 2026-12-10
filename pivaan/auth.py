@@ -53,32 +53,7 @@ def create_key(conn: sqlite3.Connection, *, name: str, role: str,
     return key
 
 
-def fingerprint(key: str) -> str:
-    """Short, non-reversible identifier for a key. Safe to log; the key itself never is."""
-    return _hash(key)[:12]
-
-
-def rotate_key(conn: sqlite3.Connection, old_key: str) -> str:
-    """Issue a replacement with the same role and merchant, then revoke the old key.
-
-    Both steps run in the caller's transaction, so a failure cannot leave the principal with no key.
-    The old key stops working immediately. Use this for scheduled rotation or after a suspected leak.
-    """
-    row = conn.execute(
-        "SELECT name, role, merchant_id FROM api_keys WHERE key_hash=? AND revoked_at IS NULL",
-        (_hash(old_key),)).fetchone()
-    if row is None:
-        raise ValueError("key is unknown or already revoked")
-    new_key = create_key(conn, name=row["name"], role=row["role"], merchant_id=row["merchant_id"])
-    revoke_key(conn, old_key)
-    return new_key
-
-
 def lookup(conn: sqlite3.Connection, key: str) -> Principal | None:
-    # Reject malformed input before touching the database. The lookup itself is an indexed equality
-    # match on the SHA-256 of the key, so response time does not depend on how much of a key is correct.
-    if not isinstance(key, str) or not key.startswith("pvk_") or len(key) > 256:
-        return None
     row = conn.execute(
         "SELECT name, role, merchant_id FROM api_keys WHERE key_hash=? AND revoked_at IS NULL",
         (_hash(key),)).fetchone()
