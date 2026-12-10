@@ -9,6 +9,7 @@ from __future__ import annotations
 import base64
 import logging
 import os
+from datetime import datetime
 import threading
 import time
 import uuid
@@ -17,7 +18,7 @@ from pathlib import Path
 from typing import Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
-from fastapi.responses import FileResponse, JSONResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
 from pydantic import BaseModel, Field
 
 from . import __version__, auth
@@ -92,14 +93,11 @@ def create_app(settings: Settings | None = None, *, db_path: str | None = None, 
     stuck = base.stuck_after_seconds if stuck_after_seconds is None else stuck_after_seconds
     if clock is None:
         clock = SystemClock() if base.clock == "system" else ManualClock()
-    if psp is None and base.partner_url:
-        from .adapters import build_adapter
-        psp = build_adapter(base)
     if psp is None:
         if base.is_production:
             # Fail closed: the simulator reports every payment as successful, so it must
-            # never run in production. Set PIVAAN_PARTNER_URL to a real partner adapter.
-            raise ConfigError("production requires a partner adapter; set PIVAAN_PARTNER_URL")
+            # never run in production. Deploy only after a real partner adapter is wired in.
+            raise ConfigError("production requires a partner adapter; none is configured yet")
         psp = SimulatedPSP()
     conn = connect(url)
     breaker = DBCircuitBreaker(conn, "partner", failure_threshold=base.breaker_failures,
@@ -314,9 +312,19 @@ def create_app(settings: Settings | None = None, *, db_path: str | None = None, 
     @app.get("/api/metrics", include_in_schema=False)
     def metrics(p: auth.Principal = Depends(ops_only)):
         """Prometheus text format for scraping. Ops keys only."""
+        m = service.metrics()
+        lines = ["# TYPE pivaan_cases gauge"]
+        for state, n in sorted(m["cases_by_state"].items()):
+            lines.append(f'pivaan_cases{{state="{state}"}} {n}')
+        lines.append(f"pivaan_cases_open {m['cases_open']}")
+        lines.append(f"pivaan_intents_unconfirmed {m['intents_unconfirmed']}")
+        for result, n in sorted(m["webhooks_by_result"].items()):
+            lines.append(f'pivaan_webhooks_total{{result="{result}"}} {n}')
+        lines.append(f"pivaan_automation_paused {m['automation_paused']}")
+        lines.append(f"pivaan_invariant_violations {m['invariant_violations']}")
+        lines.append(f"pivaan_partner_circuit_open {m['circuit_open']}")
         from fastapi.responses import PlainTextResponse
-        from . import metrics as prom
-        return PlainTextResponse(prom.render(service.metrics()))
+        return PlainTextResponse("\n".join(lines) + "\n")
 
     @app.get("/api/intents/stale")
     def stale_intents(p: auth.Principal = Depends(ops_only)):
@@ -326,6 +334,22 @@ def create_app(settings: Settings | None = None, *, db_path: str | None = None, 
     def void_intent(payment_id: str, body: NoteIn, p: auth.Principal = Depends(ops_only)):
         log.warning("intent voided", extra={"actor": p.name, "path": payment_id})
         return service.resolve_stale_intent(payment_id, principal_id=p.id, name=p.name, note=body.note)
+
+    @app.get("/api/reports/stale-intents.csv", include_in_schema=False)
+    def stale_intents_csv(p: auth.Principal = Depends(ops_only)):
+        """Daily export for ops: unconfirmed intents, oldest first."""
+        import csv
+        import io
+        now = clock.now()
+        buf = io.StringIO()
+        writer = csv.writer(buf)
+        writer.writerow(["payment_id", "case_id", "merchant_id", "amount_paise", "created_at", "age_minutes"])
+        for row in service.stale_intents():
+            created = datetime.fromisoformat(row["created_at"])
+            age = int((now - created).total_seconds() // 60)
+            writer.writerow([row["payment_id"], row["case_id"], row["merchant_id"],
+                             row["amount_paise"], row["created_at"], age])
+        return PlainTextResponse(buf.getvalue(), media_type="text/csv")
 
     @app.get("/api/compensation")
     def compensation(status: str | None = None, p: auth.Principal = Depends(ops_only)):
