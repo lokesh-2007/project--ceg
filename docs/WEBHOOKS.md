@@ -47,15 +47,3 @@ A partner adapter translates the partner's own callback format into this one. It
 
 Rotate `PIVAAN_WEBHOOK_SECRET` by deploying the new value to both sides in one window. During the window,
 run the old and new secrets side by side if the partner supports it.
-
-## Security checks (2.4)
-
-Every event passes, in order: signature match (constant time), timestamp within 300 seconds of our clock
-(replay window), schema and status validation, event_id deduplication, then the transition guard. Replayed
-old events fail the timestamp check. A changed body or timestamp fails the signature. Tests:
-`tests/test_security.py`.
-
-## Reversals and webhooks (2.8)
-
-A `REVERSED` event arriving while a reversal is in flight completes the case through the normal sync. A `FAILED` event
-while a reversal is in flight does not trigger a new reversal request; the case waits for ops (RUNBOOK section 15).
