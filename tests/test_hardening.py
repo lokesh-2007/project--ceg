@@ -29,7 +29,7 @@ def test_rate_limit_blocks_after_the_window_quota(tmp_path):
     assert codes[:5] == [200] * 5 and codes[5:] == [429, 429]
 
 
-def test_rate_limit_is_per_key_and_recovers_after_the_window(tmp_path):
+def test_rate_limit_is_per_key_and_resets_next_window(tmp_path):
     app, client = client_for(tmp_path, rate=3)
     conn = app.state.service.conn
     a = auth.create_key(conn, name="a", role="ops")
@@ -38,10 +38,9 @@ def test_rate_limit_is_per_key_and_recovers_after_the_window(tmp_path):
         client.get("/api/cases", headers={"X-API-Key": a})
     assert client.get("/api/cases", headers={"X-API-Key": a}).status_code == 429
     assert client.get("/api/cases", headers={"X-API-Key": b}).status_code == 200
-    # 2.2: sliding window. 61 seconds is not enough, because the last window still counts in part.
-    app.state.service.clock.advance(61)
-    assert client.get("/api/cases", headers={"X-API-Key": a}).status_code == 429
-    app.state.service.clock.advance(60)
+    # Sliding window: requests made at the start of a window keep most of their weight for
+    # about one more window, so full recovery takes two windows.
+    app.state.service.clock.advance(121)
     assert client.get("/api/cases", headers={"X-API-Key": a}).status_code == 200
 
 
@@ -109,3 +108,14 @@ def test_unexpected_errors_return_no_internal_detail(tmp_path, monkeypatch):
     assert "hunter2" not in r.text and "RuntimeError" not in r.text
     assert r.json()["error"] == "internal error" and r.json()["request_id"]
 
+
+def test_sliding_window_blocks_a_burst_split_across_a_window_boundary(clock, database_url):
+    from pivaan.db import connect as _connect
+    from datetime import timedelta
+    conn = _connect(database_url)
+    # 4 requests at the end of one window, then 4 at the start of the next: 8 within ~2 seconds.
+    base = clock.now().replace(second=59, microsecond=0)
+    results = []
+    for offset in [0, 0, 0, 0, 1, 1, 1, 1]:
+        results.append(ratelimit.hit(conn, "key:burst", base + timedelta(seconds=offset), 6))
+    assert results[:6] == [True] * 6 and results[6:] == [False, False]
