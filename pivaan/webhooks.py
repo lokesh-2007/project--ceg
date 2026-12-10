@@ -12,8 +12,6 @@ Protections
   * Signature must match, compared in constant time.
   * Timestamp must be within MAX_SKEW_SECONDS of our clock (replay window).
   * event_id is unique. A repeat is acknowledged and ignored, so partner retries are safe.
-  * A stored terminal status is never overwritten by a stale or contradictory event
-    (see classify_transition). Such events are recorded for review and not applied.
 """
 from __future__ import annotations
 
@@ -26,32 +24,6 @@ from typing import Any
 MAX_SKEW_SECONDS = 300
 VALID_STATUS = {"SUCCESS", "FAILED", "REVERSED", "PENDING"}
 TERMINAL_STATUS = {"SUCCESS", "FAILED", "REVERSED"}
-
-
-APPLY, OUT_OF_ORDER, CONFLICT = "apply", "out_of_order", "conflict"
-
-
-def classify_transition(current: str | None, incoming: str) -> str:
-    """Decide whether an incoming partner status may replace the one we hold.
-
-    Partners retry and deliver events out of order, and each delivery has its own event_id, so
-    deduplication alone cannot stop an old event from landing after a newer one.
-
-      apply         first status, same status again, PENDING -> anything, or FAILED -> REVERSED
-      out_of_order  an older status arriving late (anything -> PENDING, REVERSED -> FAILED)
-      conflict      SUCCESS contradicted by FAILED or REVERSED, or the reverse
-
-    Only "apply" changes the stored status. The other two are stored in webhook_events, audited and
-    counted in metrics, so someone can look at them. Both are answered with 200 so the partner does
-    not keep retrying an event we have deliberately set aside.
-    """
-    if current in (None, "PENDING") or incoming == current:
-        return APPLY
-    if incoming == "PENDING":
-        return OUT_OF_ORDER
-    if current == "SUCCESS" or incoming == "SUCCESS":
-        return CONFLICT
-    return APPLY if (current, incoming) == ("FAILED", "REVERSED") else OUT_OF_ORDER
 
 
 class WebhookError(Exception):
