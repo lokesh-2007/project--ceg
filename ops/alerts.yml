@@ -1,66 +1,73 @@
-# Prometheus alert rules for Pi Vaani. Matches docs/RUNBOOK.md section 10.
-# Source: GET /api/metrics (ops key). Validate with: promtool check rules ops/alerts.yml
+# Prometheus alert rules for Pi Vaani. Thresholds mirror docs/RUNBOOK.md section 10.
+# Load with: rule_files: ["ops/alerts.yml"] in prometheus.yml. Validated by tests/test_alerts.py.
 groups:
-  - name: pivaan
+  - name: pivaan-integrity
     rules:
       - alert: PivaanInvariantViolation
         expr: pivaan_invariant_violations > 0
         for: 0m
         labels: {severity: page}
         annotations:
-          summary: "Pi Vaani invariant violated"
-          runbook: "docs/RUNBOOK.md procedure 6"
+          summary: "State invariant violated"
+          runbook: "docs/RUNBOOK.md#6-invariant-violation"
 
+      - alert: PivaanAuditChainBroken
+        expr: pivaan_audit_ok == 0
+        for: 0m
+        labels: {severity: page}
+        annotations:
+          summary: "Audit chain verification failed"
+          runbook: "docs/RUNBOOK.md#6-invariant-violation"
+
+  - name: pivaan-partner
+    rules:
       - alert: PivaanPartnerCircuitOpen
         expr: pivaan_partner_circuit_open == 1
         for: 5m
         labels: {severity: page}
         annotations:
           summary: "Partner circuit open for more than 5 minutes"
-          runbook: "docs/RUNBOOK.md procedure 5"
+          runbook: "docs/RUNBOOK.md#5-partner-circuit-is-open"
 
-      - alert: PivaanUnconfirmedIntents
+      - alert: PivaanUnknownWebhookReferences
+        expr: increase(pivaan_webhooks_total{result="unknown_reference"}[1h]) > 0
+        for: 0m
+        labels: {severity: warn}
+        annotations:
+          summary: "Partner sent events for payments we do not know"
+          runbook: "docs/RUNBOOK.md#10-monitoring"
+
+  - name: pivaan-operations
+    rules:
+      - alert: PivaanIntentsUnconfirmed
         expr: pivaan_intents_unconfirmed > 0
         for: 15m
-        labels: {severity: ticket}
+        labels: {severity: warn}
         annotations:
-          summary: "Unconfirmed payment intents for more than 15 minutes"
-          runbook: "docs/RUNBOOK.md procedure 4"
+          summary: "Payments unconfirmed by the partner for more than 15 minutes"
+          runbook: "docs/RUNBOOK.md#4-payments-stuck-as-intents"
 
-      - alert: PivaanAutomationPausedOutsideIncident
+      - alert: PivaanAutomationPausedTooLong
         expr: pivaan_automation_paused == 1
-        for: 30m
-        labels: {severity: ticket}
+        for: 4h
+        labels: {severity: warn}
         annotations:
-          summary: "Automation paused for 30 minutes; confirm an incident is open or resume"
+          summary: "Automation has been paused for four hours"
+          runbook: "docs/RUNBOOK.md#2-resume-automation-two-operators"
 
-      - alert: PivaanUnknownPartnerReferences
-        expr: increase(pivaan_webhooks_total{result="unknown_reference"}[15m]) > 0
-        for: 0m
-        labels: {severity: ticket}
+      - alert: PivaanFindingsOpen
+        expr: pivaan_findings_open > 0
+        for: 24h
+        labels: {severity: warn}
         annotations:
-          summary: "Partner is sending references Pi Vaani does not know"
+          summary: "Reconciliation findings unresolved for 24 hours"
+          runbook: "docs/RUNBOOK.md#8c-reconciliation-findings"
 
-      # Added in 2.2: events held for review rather than applied (see HANDOFF-2.2.md section 4).
-      - alert: PivaanWebhookConflicts
-        expr: increase(pivaan_webhooks_total{result="conflict"}[1h]) > 0
-        for: 0m
-        labels: {severity: ticket}
+      - alert: PivaanCompensationOwedHigh
+        # Rs 10,000 in paise. A placeholder threshold; set with finance.
+        expr: pivaan_compensation_owed_paise > 1000000
+        for: 1d
+        labels: {severity: warn}
         annotations:
-          summary: "Partner events contradict stored status; review webhook_events"
-
-      - alert: PivaanWebhookOutOfOrder
-        expr: increase(pivaan_webhooks_total{result="out_of_order"}[1h]) > 10
-        for: 0m
-        labels: {severity: ticket}
-        annotations:
-          summary: "Many stale partner events in the last hour; check partner delivery"
-
-      # Added in 2.8: a reversal the partner accepted but never confirmed holds its case. Investigate, do not wait.
-      - alert: PivaanReversalStuckInFlight
-        expr: pivaan_reversals_in_flight > 0
-        for: 2h
-        labels: {severity: ticket}
-        annotations:
-          summary: "Reversal accepted by partner but unconfirmed for 2 hours; its case is held"
-          runbook: "docs/RUNBOOK.md section 15"
+          summary: "Compensation owed to customers above threshold for a day"
+          runbook: "docs/RUNBOOK.md#8b-compensation-owed"
