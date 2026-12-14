@@ -75,8 +75,10 @@ def test_merchant_cannot_choose_another_tenant_via_body(env):
     client, keys = env
     r = client.post("/api/payments", json=payment(merchant_id="auto-3"), headers=h(keys["chai"]))
     case_id = r.json()["case_id"]
-    detail = client.get(f"/api/cases/{case_id}", headers=h(keys["chai"])).json()
-    assert detail["merchant_id"] == "chai-07"
+    # The merchant view omits the merchant id; ops confirms the tenant that was recorded.
+    assert "merchant_id" not in client.get(f"/api/cases/{case_id}", headers=h(keys["chai"])).json()
+    ops_view = client.get(f"/api/cases/{case_id}", headers=h(keys["ops"])).json()
+    assert ops_view["merchant_id"] == "chai-07"
 
 
 def test_only_ops_can_approve_sweep_and_verify(env):
