@@ -17,6 +17,16 @@ MESSAGES = {
 }
 
 
+LABELS = {
+    "checking": "Checking",
+    "completed": "Completed",
+    "refund_in_progress": "Refund in progress",
+    "escalated": "Escalated to bank",
+    "refunded": "Refunded",
+    "closed": "Closed",
+}
+
+
 def customer_message(state: str) -> dict[str, str]:
     text, category = MESSAGES.get(state, ("We are looking into this payment.", "checking"))
-    return {"message": text, "category": category}
+    return {"message": text, "category": category, "label": LABELS[category]}
