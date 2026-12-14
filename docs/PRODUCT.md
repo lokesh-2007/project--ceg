@@ -72,6 +72,11 @@ explanations, shadow-mode policy testing, and an API for partner integration.
 | API rate limiting (shared across replicas) | Built and tested |
 | Keyset pagination for case lists | Built and tested |
 | Body size limits, security headers, safe error responses | Built and tested |
+| Operations console (`/ops`) | Built; tested for serving and policy compliance; not browser-tested |
+| Merchant console (`/merchant`) | Built; merchant view filtered server-side and tested |
+| Alert rules as code | Built; cross-checked against exported metrics |
+| Preflight script | Built; read-only; refuses without partner, legal sign-off, retention |
+| Migration recovery procedures | Written; restore-based, no automatic downgrade |
 | Customer messages (plain language, outcome-aware) | Built; English only, needs native-speaker review for other languages |
 | Dockerfile, compose (app + PostgreSQL), CI pipeline | Built; Docker build and staging deploy not run in this environment |
 | Dashboard | Built (single page, demo quality) |
