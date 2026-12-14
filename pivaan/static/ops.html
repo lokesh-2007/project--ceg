@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pi Vaani · Operations console</title>
+<link rel="stylesheet" href="/static/app.css">
+</head>
+<body>
+<header class="top">
+  <h1>Pi Vaani <span class="tag">Operations console</span></h1>
+  <span class="spacer"></span>
+  <input type="password" id="key" placeholder="Ops API key" style="width:240px" autocomplete="off">
+  <button data-act="saveKey" data-args="[]">Sign in</button>
+  <button data-act="signOut" data-args="[]">Sign out</button>
+</header>
+<main id="app">
+  <section class="card" style="grid-column:1/-1">
+    <h2>Sign in</h2>
+    <p class="muted">Enter an operations key. It stays in this browser tab only and is cleared when you close the tab.</p>
+  </section>
+</main>
+<div class="toast" id="toast"></div>
+<script src="/static/common.js"></script>
+<script src="/static/ops.js"></script>
+</body>
+</html>
