@@ -1,6 +1,6 @@
 # Pi Vaani: Engineering Handoff
 
-Version 2.1.0. Read this first. Then read `docs/RUNBOOK.md` for operations and `docs/SAFETY.md` for controls.
+Version 2.3.0-rc1. The 2.1.0 text below is kept for reference; the status table is current. Read this first. Then read `docs/RUNBOOK.md` for operations and `docs/SAFETY.md` for controls.
 
 ## 1. What this system is
 
