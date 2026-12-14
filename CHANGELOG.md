@@ -1,5 +1,23 @@
 # Changelog
 
+## 2.3.0-rc1: consoles, alerts, preflight, recovery procedures
+
+- Operations console at `/ops`: cases with cursor paging, case detail with timeline and gates, approvals,
+  automation pause and two-person resume, intent voids, compensation credits, reconciliation findings, metrics.
+- Merchant console at `/merchant`: own payments only, plain-language status and updates. Merchants no longer
+  receive gates, actions, complaint text, internal state names, or compensation.
+- Strict content security policy: no inline script or style, no inline event handlers. Delegated actions via `data-act`.
+- Closed cases record how they ended (migration 8), so lists show Completed or Refunded, not Closed.
+- Prometheus alert rules in `ops/alerts.yml`, cross-checked against exported metrics by tests.
+- Preflight script `scripts/preflight.py` for production deployments; read-only; refuses without partner adapter,
+  legal sign-off, and confirmed retention period.
+- Migration catalogue and recovery procedure in `docs/MIGRATIONS.md`.
+- Metrics now export zero-valued webhook labels and compensation and findings gauges.
+- Fixed: a merchant could see internal decision detail; compensation was visible to merchants; inline handlers would
+  have broken under the strict policy.
+
+NOT in this release: partner adapter, sandbox verification, verified Docker build, legal sign-off, penetration test.
+
 ## 2.2.0-alpha: phase 1 and 2 of HANDOFF-NEXT.md
 
 - Sliding-window rate limit replaces fixed windows (A9). Boundary bursts are blocked; recovery takes two windows.
