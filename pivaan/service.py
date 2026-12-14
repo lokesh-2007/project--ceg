@@ -409,6 +409,9 @@ class PivaanService:
             raise InvalidTransition(f"{current.value} -> {to_state.value} is not allowed")
         self.conn.execute("UPDATE cases SET state=?, updated_at=? WHERE id=?",
                           (to_state.value, _iso(now), case_id))
+        if to_state == S.CLOSED:
+            # Remember how the case ended. The state alone would only say "closed".
+            self.conn.execute("UPDATE cases SET outcome=? WHERE id=?", (current.value, case_id))
         self._record_transition(case_id, current, to_state, reason, now)
 
     def _record_transition(self, case_id: str, from_state: S | None, to_state: S,
@@ -599,8 +602,8 @@ class PivaanService:
             args.extend(after)
         where = ("WHERE " + " AND ".join(clauses)) if clauses else ""
         rows = self.conn.execute(
-            f"""SELECT c.id, c.state, c.deadline_at, c.compensation_paise, c.created_at, p.merchant_id,
-                       p.amount_paise, p.kind, p.created_at AS paid_at
+            f"""SELECT c.id, c.state, c.outcome, c.deadline_at, c.compensation_paise, c.created_at, c.updated_at,
+                       p.merchant_id, p.amount_paise, p.kind, p.created_at AS paid_at
                 FROM cases c JOIN payments p ON p.id = c.payment_id
                 {where} ORDER BY c.created_at DESC, c.id DESC LIMIT ?""", (*args, limit + 1)).fetchall()
         page = rows[:limit]
@@ -608,7 +611,8 @@ class PivaanService:
         if len(rows) > limit and page:
             last = page[-1]
             next_cursor = {"created_at": last["created_at"], "id": last["id"]}
-        items = [{**{k: v for k, v in dict(r).items() if k != "created_at"},
+        items = [{**{k: v for k, v in dict(r).items() if k not in ("created_at", "outcome")},
+                  "state": r["outcome"] if r["state"] == "CLOSED" and r["outcome"] else r["state"],
                   "seconds_to_deadline": int((_parse(r["deadline_at"]) - now).total_seconds())}
                  for r in page]
         return {"cases": items, "next": next_cursor}
