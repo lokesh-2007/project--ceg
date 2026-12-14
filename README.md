@@ -89,6 +89,13 @@ Operators use these endpoints (ops keys only):
 - `GET /api/invariants` lists any state-integrity violations.
 - `PIVAAN_MERCHANT_DAILY_REVERSAL_CAP` (default 50) caps automatic reversals per merchant per day.
 
+## Consoles
+
+- Operations: `http://<host>/ops` (ops key). Procedures are in `docs/RUNBOOK.md`.
+- Merchant: `http://<host>/merchant` (merchant key). Shows only customer-facing status.
+- Alerts: `ops/alerts.yml`. Preflight before deploy: `scripts/preflight.py`.
+- Migrations and recovery: `docs/MIGRATIONS.md`.
+
 ## Partner integration surface
 
 - Signed webhook intake (`POST /api/webhooks/partner`): see `docs/WEBHOOKS.md`.
