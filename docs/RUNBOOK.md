@@ -4,6 +4,8 @@ For the on-call operator. Each procedure lists the trigger, the steps, and what 
 All actions below use an ops API key. Create one with `scripts/create_key.py --role ops`.
 Keep at least two ops keys issued to different people, because resuming automation needs two.
 
+Procedures below can be carried out in the operations console at `/ops`. The API equivalents are listed for scripting.
+
 ## 1. Pause all automation
 
 **Trigger:** a bad decision pattern, a partner incident, or a suspected bug in the decision logic.
