@@ -15,10 +15,12 @@ import time
 import uuid
 from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Literal
+from typing import Any, Literal
 
 from fastapi import Depends, FastAPI, Header, HTTPException, Request, Response
-from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse
+from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
+from .customer import customer_message
 from pydantic import BaseModel, Field
 
 from . import __version__, auth
@@ -193,8 +195,8 @@ def create_app(settings: Settings | None = None, *, db_path: str | None = None, 
         response.headers.setdefault("Cache-Control", "no-store")
         response.headers.setdefault(
             "Content-Security-Policy",
-            "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; "
-            "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'")
+            "default-src 'self'; script-src 'self'; style-src 'self'; "
+            "img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
         return response
 
     # --------------------------------------------------------- public
@@ -211,9 +213,19 @@ def create_app(settings: Settings | None = None, *, db_path: str | None = None, 
             raise HTTPException(503, "database unavailable")
         return {"ready": True}
 
+    app.mount("/static", StaticFiles(directory=STATIC_DIR), name="static")
+
     @app.get("/", include_in_schema=False)
-    def index():
-        return FileResponse(STATIC_DIR / "index.html")
+    def root():
+        return RedirectResponse("/ops")
+
+    @app.get("/ops", include_in_schema=False)
+    def ops_console():
+        return FileResponse(STATIC_DIR / "ops.html")
+
+    @app.get("/merchant", include_in_schema=False)
+    def merchant_console():
+        return FileResponse(STATIC_DIR / "merchant.html")
 
     # ------------------------------------------------------- merchant + ops
     @app.post("/api/payments")
@@ -228,6 +240,29 @@ def create_app(settings: Settings | None = None, *, db_path: str | None = None, 
             response.status_code = 202               # accepted; partner confirmation pending
         return result
 
+    def _merchant_case(view: dict[str, Any]) -> dict[str, Any]:
+        """What a merchant may see: outcome and timeline in plain language. No gates, actions,
+        complaint text, internal state names, or partner internals beyond the reference."""
+        updates, last = [], None
+        for event in view["events"]:
+            msg = customer_message(event["to_state"])["message"]
+            if msg != last:
+                updates.append({"at": event["at"], "message": msg})
+                last = msg
+        return {
+            "case_id": view["case_id"], "kind": view["kind"], "amount_paise": view["amount_paise"],
+            "paid_at": view["paid_at"], "deadline_at": view["deadline_at"],
+            "psp_ref": view["psp_ref"],
+            "customer": view["customer"], "updates": updates,
+        }
+
+    def _merchant_list_item(item: dict[str, Any]) -> dict[str, Any]:
+        return {
+            "case_id": item["id"], "amount_paise": item["amount_paise"], "kind": item["kind"],
+            "paid_at": item["paid_at"], "updated_at": item["updated_at"],
+            "customer_status": customer_message(item["state"])["label"],
+        }
+
     @app.get("/api/cases")
     def list_cases(p: auth.Principal = Depends(current), limit: int = 50, cursor: str | None = None):
         scope = None if p.role == "ops" else p.merchant_id
@@ -239,6 +274,8 @@ def create_app(settings: Settings | None = None, *, db_path: str | None = None, 
             except Exception:
                 raise HTTPException(422, "invalid cursor")
         page = service.list_cases(limit=limit, merchant_id=scope, after=after)
+        if p.role == "merchant":
+            page["cases"] = [_merchant_list_item(i) for i in page["cases"]]
         nxt = page["next"]
         page["next_cursor"] = (base64.urlsafe_b64encode(f"{nxt['created_at']}|{nxt['id']}".encode()).decode()
                                if nxt else None)
@@ -248,7 +285,8 @@ def create_app(settings: Settings | None = None, *, db_path: str | None = None, 
     @app.get("/api/cases/{case_id}")
     def get_case(case_id: str, p: auth.Principal = Depends(current)):
         ensure_access(p, case_id)
-        return service.case_view(case_id)
+        view = service.case_view(case_id)
+        return _merchant_case(view) if p.role == "merchant" else view
 
     @app.post("/api/cases/{case_id}/tick")
     def tick(case_id: str, p: auth.Principal = Depends(current)):
@@ -318,11 +356,17 @@ def create_app(settings: Settings | None = None, *, db_path: str | None = None, 
             lines.append(f'pivaan_cases{{state="{state}"}} {n}')
         lines.append(f"pivaan_cases_open {m['cases_open']}")
         lines.append(f"pivaan_intents_unconfirmed {m['intents_unconfirmed']}")
-        for result, n in sorted(m["webhooks_by_result"].items()):
+        # Always export the known labels, so alerts can be evaluated before the first event arrives.
+        webhook_counts = {"applied": 0, "duplicate": 0, "unknown_reference": 0, "received": 0}
+        webhook_counts.update(m["webhooks_by_result"])
+        for result, n in sorted(webhook_counts.items()):
             lines.append(f'pivaan_webhooks_total{{result="{result}"}} {n}')
         lines.append(f"pivaan_automation_paused {m['automation_paused']}")
+        lines.append(f"pivaan_audit_ok {1 if service.verify_audit()['ok'] else 0}")
         lines.append(f"pivaan_invariant_violations {m['invariant_violations']}")
         lines.append(f"pivaan_partner_circuit_open {m['circuit_open']}")
+        lines.append(f"pivaan_compensation_owed_paise {m['compensation_owed_paise']}")
+        lines.append(f"pivaan_findings_open {m['findings_open']}")
         from fastapi.responses import PlainTextResponse
         return PlainTextResponse("\n".join(lines) + "\n")
 
