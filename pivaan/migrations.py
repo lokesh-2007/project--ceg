@@ -184,6 +184,10 @@ V7_TABLES = (
         PRIMARY KEY (bucket, win))""",
 )
 
+V8_COMMON = (
+    "ALTER TABLE cases ADD COLUMN outcome TEXT",
+)
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(1, "core schema, audit, outbox, api keys", V1_SQLITE, V1_POSTGRES),
     Migration(2, "reconciliation runs", V2_SQLITE, V2_POSTGRES),
@@ -196,4 +200,6 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(6, "idempotency fingerprints, complaint withdrawal, compensation ledger, findings workflow",
               V6_COMMON + V6_TABLES, V6_COMMON + V6_TABLES),
     Migration(7, "shared rate-limit counters", V7_TABLES, V7_TABLES),
+    Migration(8, "record how a case ended, so closed cases keep their outcome",
+              V8_COMMON, V8_COMMON),
 )
