@@ -88,16 +88,18 @@ def _apply_migrations(db: Database) -> list[int]:
     return newly
 
 
-def connect(url_or_path: str = ":memory:") -> Database:
-    """Open a database and bring its schema up to date.
+def connect(url_or_path: str = ":memory:", *, migrate: bool = True) -> Database:
+    """Open a database. With migrate=True (default) the schema is brought up to date.
 
     'postgresql://...' selects PostgreSQL; anything else is a SQLite file path.
+    Read-only checks such as preflight pass migrate=False so they never change data.
     """
     if url_or_path.startswith(("postgresql://", "postgres://")):
         db: Database = PostgresDatabase(url_or_path)
     else:
         db = SQLiteDatabase(url_or_path)
-    _apply_migrations(db)
+    if migrate:
+        _apply_migrations(db)
     return db
 
 
