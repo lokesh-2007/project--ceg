@@ -362,7 +362,7 @@ def create_app(settings: Settings | None = None, *, db_path: str | None = None, 
         for result, n in sorted(webhook_counts.items()):
             lines.append(f'pivaan_webhooks_total{{result="{result}"}} {n}')
         lines.append(f"pivaan_automation_paused {m['automation_paused']}")
-        lines.append(f"pivaan_audit_ok {1 if service.verify_audit()['ok'] else 0}")
+        lines.append(f"pivaan_audit_ok {1 if service.audit_ok_incremental() else 0}")
         lines.append(f"pivaan_invariant_violations {m['invariant_violations']}")
         lines.append(f"pivaan_partner_circuit_open {m['circuit_open']}")
         lines.append(f"pivaan_compensation_owed_paise {m['compensation_owed_paise']}")
