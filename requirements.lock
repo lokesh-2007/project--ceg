@@ -1,0 +1,19 @@
+# Pinned runtime closure for Pi Vaani. Generated from requirements.txt with pip's resolver.
+# Regenerate deliberately, review the diff, then re-run the test suite and chaos scenarios.
+# Build images from this file so every deployment installs identical versions.
+annotated-doc==0.0.7
+annotated-types==0.8.0
+anyio==4.16.0
+click==8.5.1
+fastapi==0.168.0
+h11==0.16.0
+idna==3.22
+opentelemetry-api==1.46.1
+psycopg-binary==3.3.10
+psycopg==3.3.10
+pydantic==2.14.4
+pydantic_core==2.50.5
+starlette==1.10.0
+typing-inspection==0.4.5
+typing_extensions==4.16.0
+uvicorn==0.56.0
