@@ -41,6 +41,32 @@ def verify(conn: sqlite3.Connection) -> dict[str, Any]:
     return {"ok": True, "checked": checked, "head": prev}
 
 
+def verify_incremental(conn: Any, now_iso: str) -> dict[str, Any]:
+    """Verify only rows added since the last checkpoint, then advance it.
+
+    Cheap enough to run on every metrics scrape. The full chain is still verified by
+    verify() on demand and on a schedule. Trade-off: a row altered before the checkpoint
+    is caught by the full check, not the incremental one.
+    """
+    cp = conn.execute("SELECT seq, hash FROM audit_checkpoint WHERE id = 1").fetchone()
+    start_seq = int(cp["seq"]) if cp else 0
+    prev = cp["hash"] if cp else GENESIS
+    checked = 0
+    last_seq, last_hash = start_seq, prev
+    for row in conn.execute("SELECT seq, prev_hash, hash, payload FROM audit WHERE seq > ? ORDER BY seq",
+                            (start_seq,)):
+        if row["prev_hash"] != prev or _digest(prev, row["payload"]) != row["hash"]:
+            return {"ok": False, "broken_at_seq": row["seq"], "checked": checked}
+        prev, last_seq, last_hash = row["hash"], row["seq"], row["hash"]
+        checked += 1
+    if checked:
+        conn.execute(
+            """INSERT INTO audit_checkpoint(id, seq, hash, verified_at) VALUES (1, ?, ?, ?)
+               ON CONFLICT(id) DO UPDATE SET seq=excluded.seq, hash=excluded.hash,
+               verified_at=excluded.verified_at""", (last_seq, last_hash, now_iso))
+    return {"ok": True, "checked": checked, "head": last_hash}
+
+
 def anchor_head(conn: sqlite3.Connection) -> str:
     """Return the current head hash. Publish it somewhere independent on a schedule."""
     return verify(conn).get("head", GENESIS)
