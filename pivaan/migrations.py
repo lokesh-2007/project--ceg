@@ -188,6 +188,21 @@ V8_COMMON = (
     "ALTER TABLE cases ADD COLUMN outcome TEXT",
 )
 
+V9_COMMON = (
+    "CREATE INDEX IF NOT EXISTS ix_case_events_case ON case_events(case_id)",
+    "CREATE INDEX IF NOT EXISTS ix_decisions_case ON decisions(case_id)",
+    "CREATE INDEX IF NOT EXISTS ix_actions_case ON actions(case_id)",
+    "CREATE INDEX IF NOT EXISTS ix_complaints_case ON complaints(case_id)",
+    "CREATE INDEX IF NOT EXISTS ix_payments_status ON payments(status)",
+    "CREATE INDEX IF NOT EXISTS ix_cases_created ON cases(created_at, id)",
+    "CREATE INDEX IF NOT EXISTS ix_compensation_status ON compensation_entries(status)",
+    "CREATE INDEX IF NOT EXISTS ix_findings_status ON reconciliation_findings(status)",
+)
+V9_TABLES = (
+    """CREATE TABLE audit_checkpoint (
+        id INTEGER PRIMARY KEY, seq BIGINT NOT NULL, hash TEXT NOT NULL, verified_at TEXT NOT NULL)""",
+)
+
 MIGRATIONS: tuple[Migration, ...] = (
     Migration(1, "core schema, audit, outbox, api keys", V1_SQLITE, V1_POSTGRES),
     Migration(2, "reconciliation runs", V2_SQLITE, V2_POSTGRES),
@@ -202,4 +217,6 @@ MIGRATIONS: tuple[Migration, ...] = (
     Migration(7, "shared rate-limit counters", V7_TABLES, V7_TABLES),
     Migration(8, "record how a case ended, so closed cases keep their outcome",
               V8_COMMON, V8_COMMON),
+    Migration(9, "query indexes and audit verification checkpoint",
+              V9_COMMON + V9_TABLES, V9_COMMON + V9_TABLES),
 )
