@@ -5,4 +5,4 @@ regulatory reversal clock, decides (deterministically) whether a recommended
 action may be sent to the payment partner, and keeps a tamper-evident audit trail.
 """
 
-__version__ = "2.3.0-rc1"
+__version__ = "2.4.1-rc1"
