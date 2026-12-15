@@ -202,7 +202,7 @@ def create_app(settings: Settings | None = None, *, db_path: str | None = None, 
     # --------------------------------------------------------- public
     @app.get("/api/health")
     def health():
-        return {"ok": True, "version": __version__, "simulator": simulator}
+        return {"ok": True, "version": __version__, "env": base.env, "simulator": simulator}
 
     @app.get("/api/ready")
     def ready():
