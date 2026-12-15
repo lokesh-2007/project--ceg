@@ -1,33 +1,30 @@
+# Staging stack: PostgreSQL plus the application. Production uses managed PostgreSQL, not this file.
+# Usage: copy deploy/env.staging.example to deploy/env.staging, fill it in, then
+#        docker compose --env-file deploy/env.staging up -d --build
 services:
   db:
-    image: postgres:16
+    image: postgres:16-bookworm
     environment:
       POSTGRES_DB: pivaan
       POSTGRES_USER: pivaan
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in your environment}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in deploy/env.staging}
     volumes:
       - pivaan-pg:/var/lib/postgresql/data
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U pivaan -d pivaan"]
       interval: 5s
       timeout: 3s
-      retries: 10
+      retries: 12
     restart: unless-stopped
 
-  pivaan:
+  app:
     build: .
     depends_on:
       db:
         condition: service_healthy
+    env_file: deploy/env.staging
     ports:
       - "8000:8000"
-    environment:
-      PIVAAN_ENV: production
-      PIVAAN_SIMULATOR: "0"
-      PIVAAN_TOKEN_SECRET: ${PIVAAN_TOKEN_SECRET:?set PIVAAN_TOKEN_SECRET (32+ chars)}
-      PIVAAN_DATABASE_URL: postgresql://pivaan:${POSTGRES_PASSWORD}@db:5432/pivaan
-      PIVAAN_SWEEP_SECONDS: "30"
-      PIVAAN_LOG_LEVEL: INFO
     restart: unless-stopped
 
 volumes:
