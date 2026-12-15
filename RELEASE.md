@@ -1,4 +1,4 @@
-# Pi Vaani 2.4.1-rc1: Release Record
+# Pi Vaani 2.4.2-rc1: Release Record
 
 ## Classification
 
@@ -21,6 +21,7 @@ twelve gates in `docs/DEPLOYMENT.md`, and the application refuses to start in pr
 | Consoles in a DOM against live server | 15 of 15 passed | `scripts/ui_check.py` (jsdom, not a real browser) |
 | Preflight for production | Fails, as required | `scripts/preflight.py` |
 | JavaScript syntax | Passed | `node --check` |
+| Performance (in-memory SQLite, 80k payments) | Measured | `scripts/bench.py`, see `docs/PERFORMANCE.md` |
 
 ## What was not verified
 
