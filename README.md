@@ -89,6 +89,10 @@ Operators use these endpoints (ops keys only):
 - `GET /api/invariants` lists any state-integrity violations.
 - `PIVAAN_MERCHANT_DAILY_REVERSAL_CAP` (default 50) caps automatic reversals per merchant per day.
 
+## Deploying
+
+Staging is ready to deploy: see `docs/DEPLOYMENT.md`. Production is blocked by the gates listed there.
+
 ## Consoles
 
 - Operations: `http://<host>/ops` (ops key). Procedures are in `docs/RUNBOOK.md`.
