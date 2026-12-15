@@ -1,5 +1,28 @@
 # Changelog
 
+## 2.4.1-rc1: consoles verified in a DOM
+
+- `scripts/ui_check.py` runs both consoles in jsdom against a live staging server (15 checks). Verified: the
+  operations console boots, its buttons change server state, and the merchant console never shows internal states.
+- `tests/ui/browser_check.js` is the check itself. Requires Node 18+ and `npm install` in `tests/ui`.
+
+## 2.4.0-rc1: deployment readiness
+
+- New `staging` environment: PostgreSQL, strong secrets, real clock; simulator permitted for testers.
+  Production rules are unchanged and stricter.
+- Pinned runtime lock file `requirements.lock`; Dockerfile builds from it, runs as non-root, has a health check,
+  and bakes in no secrets.
+- Deployment templates `deploy/env.staging.example` and `deploy/env.production.example` (production marked blocked).
+- Compose file now runs the application against PostgreSQL with `env_file`.
+- Logical backup and verified restore tool `scripts/backup_db.py`; restores only into databases named `scratch*`.
+- Post-deploy smoke test `scripts/smoke.py` (11 checks).
+- `/api/health` reports the environment.
+- `docs/DEPLOYMENT.md`: staging steps, upgrade steps, and the twelve production gates with current status.
+
+Verified in this build: staging start on PostgreSQL, smoke test 11/11, backup and restore into scratch with audit chain
+intact, production refusal without a partner adapter, 199 tests, 8 chaos scenarios.
+Not verified: Docker build (no container runtime here), browser behaviour of the consoles, any real partner.
+
 ## 2.3.0-rc1: consoles, alerts, preflight, recovery procedures
 
 - Operations console at `/ops`: cases with cursor paging, case detail with timeline and gates, approvals,
