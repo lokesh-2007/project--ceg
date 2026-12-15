@@ -1,5 +1,13 @@
 # Changelog
 
+## 2.4.2-rc1: performance
+
+- Indexes on case-keyed tables and on the case cursor (migration 9). Case detail about 10 times faster at 20,000 payments.
+- Metrics scrape verifies the audit chain incrementally from a checkpoint, not in full. At 80,000 payments a scrape drops
+  from about 250 ms of audit verification to about 76 ms in total. Full verification remains available.
+- `scripts/bench.py` benchmarks hot paths. `docs/PERFORMANCE.md` records results and known scaling limits.
+
+
 ## 2.4.1-rc1: consoles verified in a DOM
 
 - `scripts/ui_check.py` runs both consoles in jsdom against a live staging server (15 checks). Verified: the
