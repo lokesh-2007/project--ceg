@@ -1,0 +1,6 @@
+{
+  "name": "pivaan-ui-checks",
+  "private": true,
+  "description": "DOM checks for the Pi Vaani consoles. Run through scripts/ui_check.py.",
+  "dependencies": { "jsdom": "24.1.3" }
+}
