@@ -69,3 +69,29 @@ def test_rate_limit_and_body_limits_are_validated():
     with pytest.raises(ConfigError):
         load_settings({"PIVAAN_RATE_LIMIT_PER_MINUTE": "0"})
     assert load_settings({"PIVAAN_RATE_LIMIT_PER_MINUTE": "30"}).rate_limit_per_minute == 30
+
+
+STAGING = {
+    "PIVAAN_ENV": "staging",
+    "PIVAAN_DATABASE_URL": "postgresql://user:pw@db/pivaan",
+    "PIVAAN_TOKEN_SECRET": "s" * 40,
+    "PIVAAN_WEBHOOK_SECRET": "t" * 40,
+}
+
+
+def test_staging_requires_postgres_and_strong_secrets():
+    assert load_settings(STAGING).is_staging
+    with pytest.raises(ConfigError):
+        load_settings({**STAGING, "PIVAAN_DATABASE_URL": "pivaan.db"})
+    with pytest.raises(ConfigError):
+        load_settings({**STAGING, "PIVAAN_TOKEN_SECRET": "dev-only-change-me"})
+
+
+def test_staging_may_use_the_simulator_and_defaults_to_real_time():
+    s = load_settings(STAGING)
+    assert s.simulator is True and s.clock == "system"
+
+
+def test_staging_still_requires_the_real_clock():
+    with pytest.raises(ConfigError):
+        load_settings({**STAGING, "PIVAAN_CLOCK": "manual"})
