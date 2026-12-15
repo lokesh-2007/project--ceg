@@ -651,6 +651,9 @@ class PivaanService:
                 pass
             return {"duplicate": False, "applied": True, "case_id": case_id}
 
+    def audit_ok_incremental(self) -> bool:
+        return audit.verify_incremental(self.conn, _iso(self.clock.now()))["ok"]
+
     def metrics(self) -> dict[str, Any]:
         states = {r["state"]: r["n"] for r in self.conn.execute(
             "SELECT state, COUNT(*) AS n FROM cases GROUP BY state").fetchall()}
